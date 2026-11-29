@@ -1,0 +1,60 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindattic/MindAttic.Agency/main/shared/brochure/brochure.schema.json",
+  "kind": "app",
+  "tagline": "Record it once. Replay it after the site redesigns.",
+  "summary": "Automata is record-once, replay-many browser automation for Windows: record what you do in a live browser pane, refine it in a visual step editor, and replay or schedule it with a resolver that heals itself when a page changes.",
+  "pitchTitle": "Automate the websites that have no API",
+  "pitch": [
+    "Press **Record**, do the chore in the browser pane, press **Stop**. Automata turns what you did into clean, typed steps: keystroke bursts become one typed value, stray focus clicks vanish, checkbox toggles collapse to their final state and submit-looking clicks are flagged as commit points.",
+    "Scripts usually break the day a site changes its markup. Automata remembers every element eight ways (id, CSS selector, name, classes, XPath, ARIA role and label, nearby label text and visible text) and takes the first one that matches exactly one visible element. When only a fallback works, it re-fingerprints the element and saves the fresh identity back into the task, and the tree marks that step as healed.",
+    "What you record stays editable. Every step is a row in a tree with a typed action, value, timeout and flags, so you fix one step instead of re-recording the whole task. Loops, conditions, datasets, harvesting and values passed between tasks turn one-off recordings into real workflows.",
+    "When it works, let it run without you. Schedule a collection at a set time, on an interval or after another collection finishes, and the headless `automata-runner` picks it up. An LLM key is optional: recording, editing and replay never need one."
+  ],
+  "audience": [
+    { "title": "People with repetitive web chores", "text": "Supplier portals, inboxes, admin dashboards and forms that have no API: record the clicks once and replay them whenever you want." },
+    { "title": "Power users who outgrew macros", "text": "Flow control, CSV and JSON datasets, page harvesting and task-to-task values without writing a script." },
+    { "title": "Developers tired of brittle selectors", "text": "A self-healing, multi-strategy resolver that reaches into shadow roots and cross-origin iframes, and refuses to guess on a near-tie." }
+  ],
+  "features": [
+    { "title": "Record, then refine", "text": "Recording coalesces raw events into clean steps with a live preview. Passwords are never recorded, and the recorder runs in every frame, cross-origin iframes included." },
+    { "title": "Self-healing replay", "text": "Each step confirms its post-condition before the next runs. Fallback matches heal the stored fingerprint; an ambiguous match fails loudly instead of clicking the wrong thing." },
+    { "title": "A visual step editor", "text": "Collections, tasks and nested steps in one tree: insert between steps, drag to reorder or nest, edit any fingerprint field, and every delete asks first." },
+    { "title": "Flow control and data", "text": "`wait`, `forEach`, `if` and `else`, `runTask`, `extractAll`, `aggregate` and `checkElement`, with a **Data** tab for the datasets they read and write." },
+    { "title": "Values passed between tasks", "text": "Declare what a task takes and publishes, wire outputs to inputs from dropdowns, and run the collection in order on one browser." },
+    { "title": "Schedule and run headless", "text": "Run a collection by cron, interval or after another finishes. Long waits park the run and free the browser; the next tick resumes it." },
+    { "title": "Reaches into hard places", "text": "Open and closed shadow roots, same-origin iframes and cross-origin iframes are all searched, recorded, harvested and acted in, with every limit stated plainly." },
+    { "title": "Describe it instead", "text": "Optionally draft steps from plain English as a Gherkin feature in a closed vocabulary, compiled and shown to you before anything is saved." },
+    { "title": "One portable store", "text": "Everything lives in one SQLite database. Export a collection or task as `.automata.zip` or `.automata.json`, or a Chrome DevTools Recorder flow; imports never overwrite." }
+  ],
+  "stepsTitle": "From a chore to an unattended job",
+  "steps": [
+    { "title": "Record", "text": "Press Record, do the task in the live browser pane, press Stop. It saves as a new task in the selected collection." },
+    { "title": "Refine", "text": "Click any step to adjust its action, value, target, timeout or pause-for-user flag, or add loops and conditions." },
+    { "title": "Replay", "text": "Click Run and watch each step light up as running, passed, failed, healed or paused, with a log file per run." },
+    { "title": "Schedule", "text": "Put the collection on the Schedule tab and let `automata-runner` run it from Windows Task Scheduler." }
+  ],
+  "quickstart": {
+    "title": "Run it from source",
+    "text": "You need Windows and the .NET 10 SDK. The first launch walks you through building and running a real example.",
+    "lang": "powershell",
+    "code": "git clone https://github.com/mindattic/Automata\ncd Automata\ndotnet run --project Automata.App"
+  },
+  "stack": ["C#", ".NET 10", "WPF", "WebView2", "SQLite", "EF Core 10"],
+  "ecosystem": {
+    "text": "Automata's browser mechanics (the fingerprint and resolver scripts, browser actions and offscreen WebView2 lanes) come from the shared Auto.WebNav layer. LLM access goes through MindAttic.Legion, and settings and API keys are edited in MindAttic.Vault, where a save applies to the running app at once.",
+    "related": [
+      { "name": "Auto.WebNav", "text": "The shared browser automation layer underneath" },
+      { "name": "MindAttic.Legion", "text": "Multi-provider LLM access" },
+      { "name": "MindAttic.Vault", "text": "Settings and API keys for every app" },
+      { "name": "JobHunt", "text": "Another app built on the same browser layer" }
+    ]
+  },
+  "status": {
+    "stage": "Active development",
+    "headline": "Version 3 built; closing the last gaps for 3.0",
+    "text": "Recording, the tree editor, self-healing replay, flow control, datasets, harvesting, Gherkin authoring, Chrome Recorder import and export, scheduling with park and resume, and the SQLite store are all built. The 3.0 release closes the remaining gaps: a fully green demo harness, deleting datasets from the UI, handing the scheduled tick to MindAttic.Scheduler, and an end-to-end owner sign-off.",
+    "milestone": "Automata 3.0: owner-verified record, replay and schedule."
+  },
+  "callToAction": "Stop clicking through the same pages",
+  "license": "MIT"
+}
