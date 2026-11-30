@@ -10,6 +10,8 @@ status: living
 > in the tree. `docs/RELEASE.md` says which part of this the current milestone delivers.
 
 ## 1. Product definition
+**Place in the ecosystem:** An automation driver (`docs/ECOSYSTEM.md` §2.1): the platform's tool for unattended chores on websites with no API, so no product scripts a browser on its own.
+
 Automata is record-once, replay-many browser automation for Windows, for the owner's own unattended chores on
 websites that have no API. A task is recorded by doing it once in a live WebView2 pane, refined as a typed step tree,
 and replayed or scheduled by the headless `automata-runner`, with an element resolver that keeps working after a
@@ -153,7 +155,7 @@ Replay a task faithfully, with self-healing resolution and real control flow.
 ### E5. Ship-ready engine — AUT-T53 — MS-85
 The engine gaps NEXT_STEPS.md lists, closed.
 
-#### F5.1 Demo suite green — AUT-T55 — MS-85
+#### F5.1 Every demo checks out — AUT-T55 — MS-85
 - **AUT-T60 Fix verify-demos failures** (task): the `park` example parks again, `wolf-tshirts` is accounted for,
   and `node tools/verify-demos.mjs` passes every check.
 
@@ -161,17 +163,17 @@ The engine gaps NEXT_STEPS.md lists, closed.
 - **AUT-T20** (task): the app stops registering `MindAttic.Automata.Tick`; `automata-runner tick` stays for
   MindAttic.Scheduler to call.
 
-#### F5.3 Dataset management — AUT-T57 — MS-85
+#### F5.3 Datasets can be removed — AUT-T57 — MS-85
 - **AUT-T61 Delete a dataset** (task): a per-dataset delete in the Data tab, confirmed, which hides the dataset per
   HOUSE-LAW-2, with NUnit coverage.
 
 #### F5.4 Deploy on R: — AUT-T95 — MS-85
 - **AUT-T51 Automata C: cleanup** (task): `C:\Apps\Automata` is gone; Automata runs only from `R:`.
 
-### E6. 3.0 documentation — AUT-T54 — MS-85
+### E6. Polish and release 3.0 — AUT-T54 — MS-85
 Docs and tag that describe 3.0 as it ships; this is the polish-and-release step.
 
-#### F6.1 Overview and history — AUT-T58 — MS-85
+#### F6.1 Documentation describes 3.0 — AUT-T58 — MS-85
 - **AUT-T17** (task): `docs/overview.md` current for 3.0, and NEXT_STEPS.md's phase log moved to `docs/HISTORY.md`.
 
 #### F6.2 Release tag — AUT-T59 — MS-85
@@ -186,6 +188,7 @@ Docs and tag that describe 3.0 as it ships; this is the polish-and-release step.
 - LLM keys and settings come from MindAttic Vault; no credential is stored in the repo.
 
 ## 6. Interfaces and dependencies
+- **Platform owners it relies on** (`docs/ECOSYSTEM.md`): credentials and settings: MindAttic.Vault; scheduled runs: MindAttic.Scheduler; logging: MindAttic.Log; documents: MindAttic.Export; UI: MindAttic.Components; capture: MindAttic.Media.Capture; browser mechanics: Auto.WebNav; shipping: `run.ps1` to `R:\MindAttic\Apps`.
 - **Uses:** AutoWebNav 5.0.0 (browser mechanics), MindAttic.Components.Wpf, MindAttic.Media.Capture,
   MindAttic.Vault, MindAttic.Export, MindAttic.Log.
 - **Used by:** MindAttic.Scheduler, which calls `automata-runner tick`.
@@ -198,3 +201,4 @@ Docs and tag that describe 3.0 as it ships; this is the polish-and-release step.
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from overview, BIBLE, NEXT_STEPS.md, the code and the ticket history; built work filed as AUT-T65..T94; the deploy cleanup seated under AUT-T95 | MAT-T390 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: 4 renamed, 0 buckets dissolved (3.0 documentation is the milestone's polish-and-release), 2 requires added, 1 platform link (Scheduler owns the tick); place in the ecosystem and platform owners named | MAT-T467 |

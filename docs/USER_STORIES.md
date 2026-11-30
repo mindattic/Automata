@@ -73,12 +73,12 @@ _Nothing recorded yet._
 | AUT-T50 | 2026-11-26 | feature | closed | Automata: adopt (or confirm) the shared run menu over deploy-lib.ps1, run Redeploy, and confirm its exe lands and starts at R:\MindAttic\Apps\Automata\Debug and \Release; repoint anything in the repo still naming an old deploy path. Outcome: both builds exist under R: and launch | MAT-T360 done by 7177f42: Automata.App.exe and automata-runner.exe exist in R:\MindAttic\Apps\Automata\Debug and \Release |
 | AUT-T51 | 2026-11-26 | chore | open | Delete the old C:\Apps\Automata deploy now that R:\MindAttic\Apps\Automata runs from both Debug and Release. Outcome: the folder is gone | — |
 | AUT-T52 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: Automata, Auto.GamePlay, Auto.WebNav, Auto.MidjourneyNav | 75947cf, b68116c, e0a3495, 2c20af8 |
-| AUT-T53 | 2026-11-27 | feature | open | Close the engine gaps NEXT_STEPS.md lists so Automata 3.0 is complete: demo suite green, scheduler hand-off, dataset deletion | — |
-| AUT-T54 | 2026-11-27 | feature | open | Docs and release tag that describe Automata 3.0 as it ships | — |
-| AUT-T55 | 2026-11-27 | feature | open | tools/verify-demos.mjs passes every check | — |
+| AUT-T53 | 2026-11-27 | feature | open | Automata 3.0 is complete as an engine: its demos pass, scheduling belongs to MindAttic.Scheduler, datasets can be managed and it runs from R: | — |
+| AUT-T54 | 2026-11-27 | feature | open | Polish and release 3.0: the documentation describes Automata 3.0 as it ships and v3.0.0 is tagged | — |
+| AUT-T55 | 2026-11-27 | feature | open | Every bundled demo runs and passes its checks | — |
 | AUT-T56 | 2026-11-27 | feature | open | MindAttic.Scheduler owns the periodic tick; Automata stops registering its own Task Scheduler job | — |
 | AUT-T57 | 2026-11-27 | feature | open | Datasets can be removed from the Data tab | — |
-| AUT-T58 | 2026-11-27 | feature | open | docs/overview.md current for 3.0; NEXT_STEPS.md phase log moved to docs/HISTORY.md | — |
+| AUT-T58 | 2026-11-27 | feature | open | The documentation describes Automata 3.0 and keeps the phase history apart from the current guide | — |
 | AUT-T59 | 2026-11-27 | feature | open | v3.0.0 tagged once the milestone checks pass | — |
 | AUT-T60 | 2026-11-27 | fix | open | Fix the three tools/verify-demos.mjs failures recorded in NEXT_STEPS.md phase 36: the park example (now a 5-second wait) no longer parks, and the wolf-tshirts example is missing from the accounted-for list; verify-demos passes every check | — |
 | AUT-T61 | 2026-11-27 | feature | open | Data tab: a per-dataset delete (confirm modal, like every other delete) that hides the dataset per HOUSE-LAW-2 (rows kept, name free for reuse only via the existing restore rules); NUnit coverage in DatasetStore tests | — |
