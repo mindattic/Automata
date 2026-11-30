@@ -32,20 +32,14 @@ web chores on sites with no API.
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | AUT-T53 Ship-ready engine | The engine gaps NEXT_STEPS.md lists, closed | AUT-T55 Demo suite green (990; task AUT-T60), AUT-T56 Scheduler hand-off (980; task AUT-T20), AUT-T57 Dataset management (970; task AUT-T61) |
+| 900 | AUT-T53 Ship-ready engine | The engine gaps NEXT_STEPS.md lists, closed | AUT-T55 Demo suite green (990; task AUT-T60), AUT-T56 Scheduler hand-off (980; task AUT-T20), AUT-T57 Dataset management (970; task AUT-T61), AUT-T95 Deploy on R: (960; task AUT-T51) |
 | 800 | AUT-T54 3.0 documentation | Docs and tag that describe 3.0 as it ships | AUT-T58 README and history (890; task AUT-T17), AUT-T59 Release tag (880; task AUT-T62) |
 
-AUT-T50 (deploy on R:) and AUT-T51 (remove `C:\Apps\Automata`) stay under MindAttic.Agency's MAT-T290 deploy
-rollout (milestone MS-20); they are not part of this tree.
+AUT-T50 (deploy on R:) is done (7177f42) and sits in this tree as a built story. AUT-T51 (remove `C:\Apps\Automata`)
+is a task under AUT-T95 "Deploy on R:" (960), a feature of AUT-T53. The whole product is in `docs/SPEC.md`.
 
 ## 5. Out of scope (not before this milestone)
-- Several instances running the same task at once with different bindings: cut in phase 31, everything runs one
-  thing at a time on purpose.
-- Recording inside a closed shadow root, and attaching a file inside a cross-origin frame: refusals, not gaps (the
-  browser does not expose the information).
-- New step actions or wait modes (`WaitMode.UntilSignal` stays undemonstrable).
-- Routing the tool-calling LLM adapters through MindAttic.Legion: waits for Legion to support tool calling.
-- Open-ended bughunts, test-suite runs and cleanup sweeps: real bugs are filed one by one as fix tickets.
+Every item once listed here is a permanent exclusion and now lives in `docs/SPEC.md` §2.2 **Never in the product** (MAT-T360). This milestone is the finished product, so nothing is deferred to a later one.
 
 ## 6. Current verified state
 - Record, tree editor, self-healing replay, flow control, datasets, harvesting, Gherkin authoring, Chrome Recorder
@@ -62,3 +56,4 @@ rollout (milestone MS-20); they are not part of this tree.
 - Triage: 9 open (plus the triage job AUT-T52) → done 0, duplicate 0, wont-do 5 (AUT-T3 superseded by
   Components.Wpf 19.0.0; AUT-T11, T15, T16, T37 sweeps and nice-to-haves), kept 2 (AUT-T20, AUT-T17 reworded),
   left under MAT-T290 2 (AUT-T50, AUT-T51); 3 new tasks (AUT-T60..T62).
+- 2026-11-30 — MAT-T360 consolidation (MAT-T390): 14 open → done 1 (AUT-T50, deploy on R: by 7177f42), superseded 0, wont-do 0, kept 13; spec: built 17, active 6, next milestones 0 stories. AUT-T51 is seated under the new feature AUT-T95 "Deploy on R:" (960) in this tree; MS-85 is the finished product (`docs/SPEC.md`).

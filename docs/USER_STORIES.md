@@ -37,7 +37,7 @@ _Nothing recorded yet._
 | AUT-T14 | 2026-10-16 | chore | closed | Bug hunt: run an exhaustive /bughunt over the whole repo and fix every real bug found (each fix under its own fix ticket), then hunt again; close this only when a full pass finds nothing | 56c2dfd9699033ac043f48ac0bc65a59abdeceed |
 | AUT-T15 | 2026-10-16 | chore | wont-do | Run the full unit test suite and fix every failure (each under its own fix ticket) until it passes; put the passing run in --ref. No test project: close this wont-do saying so | portfolio reset: standing test sweep; tests run only on an explicit /test |
 | AUT-T16 | 2026-10-16 | chore | wont-do | Clean up code and docs: remove dead code, stale comments and outdated or duplicated docs, and simplify where behaviour doesn't change (/simplify); tests stay green | portfolio reset: open-ended cleanup sweep |
-| AUT-T17 | 2026-10-16 | docs | open | Bring README.md up to date for Automata 3.0 (what it is, setup, usage, runner commands, current state, following the README style guide), and move NEXT_STEPS.md's phase log to docs/HISTORY.md, leaving its open items to docs/RELEASE.md | user request 2026-10-16: approved repo sweep |
+| AUT-T17 | 2026-10-16 | docs | open | Bring docs/overview.md up to date for Automata 3.0 (what it is, setup, usage, runner commands, current state) and move NEXT_STEPS.md's phase log to docs/HISTORY.md, leaving its open items to docs/RELEASE.md | user request 2026-10-16: approved repo sweep |
 | AUT-T18 | 2026-10-16 | docs | closed | Update USER_STORIES.md | — |
 | AUT-T19 | 2026-10-18 | fix | closed | automata-runner dies with an unhandled SqliteException 'SQLite Error 10: disk I/O error' when the disk is full (Application log 2026-10-18 5:26 PM and 6:11 PM, with a crash popup each time): catch the failed database write, log it, back off and retry on the next tick instead of crashing the runner | Automata.Runner/Program.cs: wrap startup in try/catch, log to %TEMP%\automata-runner-error.log, exit RunnerExitCode.Fault instead of crashing; Automata.Tests all 755 green |
 | AUT-T20 | 2026-10-18 | chore | open | Stop registering the MindAttic.Automata.Tick scheduled task (SchTasksRegistrar / IScheduledTaskRegistrar, App start-up); automata-runner keeps its 'tick' command for WatchDog to call (job now in MindAttic.WatchDog M.WD-T4) | scheduled-task consolidation 2026-10-18 |
@@ -70,7 +70,7 @@ _Nothing recorded yet._
 | AUT-T47 | 2026-11-26 | fix | closed | RunEngineAsync: a run-store failure in SaveOutputs/CompleteRun leaves runActive stuck true | 5673e738cef4d8babff1204ebc6a958a21dc9cb1 |
 | AUT-T48 | 2026-11-26 | fix | closed | editor.js calls post('getDatasets') without importing post: ReferenceError rendering a step inside a loop whose dataset is not loaded | 6abda64 |
 | AUT-T49 | 2026-11-26 | fix | closed | A failed draft leaves the Draft steps button stuck on 'Drafting…' and disabled | 56c2dfd9699033ac043f48ac0bc65a59abdeceed |
-| AUT-T50 | 2026-11-26 | feature | open | Automata: adopt (or confirm) the shared run menu over deploy-lib.ps1, run Redeploy, and confirm its exe lands and starts at R:\MindAttic\Apps\Automata\Debug and \Release; repoint anything in the repo still naming an old deploy path. Outcome: both builds exist under R: and launch | — |
+| AUT-T50 | 2026-11-26 | feature | closed | Automata: adopt (or confirm) the shared run menu over deploy-lib.ps1, run Redeploy, and confirm its exe lands and starts at R:\MindAttic\Apps\Automata\Debug and \Release; repoint anything in the repo still naming an old deploy path. Outcome: both builds exist under R: and launch | MAT-T360 done by 7177f42: Automata.App.exe and automata-runner.exe exist in R:\MindAttic\Apps\Automata\Debug and \Release |
 | AUT-T51 | 2026-11-26 | chore | open | Delete the old C:\Apps\Automata deploy now that R:\MindAttic\Apps\Automata runs from both Debug and Release. Outcome: the folder is gone | — |
 | AUT-T52 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: Automata, Auto.GamePlay, Auto.WebNav, Auto.MidjourneyNav | 75947cf, b68116c, e0a3495, 2c20af8 |
 | AUT-T53 | 2026-11-27 | feature | open | Close the engine gaps NEXT_STEPS.md lists so Automata 3.0 is complete: demo suite green, scheduler hand-off, dataset deletion | — |
@@ -78,8 +78,41 @@ _Nothing recorded yet._
 | AUT-T55 | 2026-11-27 | feature | open | tools/verify-demos.mjs passes every check | — |
 | AUT-T56 | 2026-11-27 | feature | open | MindAttic.Scheduler owns the periodic tick; Automata stops registering its own Task Scheduler job | — |
 | AUT-T57 | 2026-11-27 | feature | open | Datasets can be removed from the Data tab | — |
-| AUT-T58 | 2026-11-27 | feature | open | README current for 3.0; NEXT_STEPS.md phase log moved to docs/HISTORY.md | — |
+| AUT-T58 | 2026-11-27 | feature | open | docs/overview.md current for 3.0; NEXT_STEPS.md phase log moved to docs/HISTORY.md | — |
 | AUT-T59 | 2026-11-27 | feature | open | v3.0.0 tagged once the milestone checks pass | — |
 | AUT-T60 | 2026-11-27 | fix | open | Fix the three tools/verify-demos.mjs failures recorded in NEXT_STEPS.md phase 36: the park example (now a 5-second wait) no longer parks, and the wolf-tshirts example is missing from the accounted-for list; verify-demos passes every check | — |
 | AUT-T61 | 2026-11-27 | feature | open | Data tab: a per-dataset delete (confirm modal, like every other delete) that hides the dataset per HOUSE-LAW-2 (rows kept, name free for reuse only via the existing restore rules); NUnit coverage in DatasetStore tests | — |
 | AUT-T62 | 2026-11-27 | chore | open | After the milestone checks pass, tag v3.0.0 on main and push the tag; note the tag in docs/RELEASE.md section 6 | — |
+| AUT-T63 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | 1488a86 |
+| AUT-T64 | 2026-11-29 | chore | closed | README.md becomes the standard short pointer to the repo's MindAttic docs wiki page; its full content moves to docs/overview.md, the wiki front page (MAT-T355) | — |
+| AUT-T65 | 2026-11-30 | feature | closed | Record a browser task in the live WebView2 pane, edit it as a typed step tree, or author it in plain language | built: NEXT_STEPS.md v3 phases 1-36 |
+| AUT-T66 | 2026-11-30 | feature | closed | Record what the person does into steps | built: NEXT_STEPS.md phases 18, 32, 34 |
+| AUT-T67 | 2026-11-30 | feature | closed | As the owner, I want to record a task by doing it once in the live pane, so that I never write automation code; recording, harvesting and uploading reach behind shadow roots and same-origin frames | built: NEXT_STEPS.md phases 18, 34 |
+| AUT-T68 | 2026-11-30 | feature | closed | As the owner, I want to import and export Chrome Recorder flows and the Automata zip and json formats, so that a task travels between machines and tools | built: NEXT_STEPS.md: the two formats a task can leave in; RecorderFlowIO (d114b22) |
+| AUT-T69 | 2026-11-30 | feature | closed | Edit a task as a nested, typed step tree | built: NEXT_STEPS.md phases 2, 13, 19-26 |
+| AUT-T70 | 2026-11-30 | feature | closed | As the owner, I want to refine a recorded task as a nested step tree with one wrench per row, branches, loops and called tasks, so that a recording becomes a reliable task | built: NEXT_STEPS.md phases 13, 19, 20, 21, 26 |
+| AUT-T71 | 2026-11-30 | feature | closed | As the owner, I want a WCAG 2.2 AA sidebar with a light theme, wrapping rows and a detachable panel, so that the editor stays usable at any size | built: NEXT_STEPS.md phases 1, 24, 25 |
+| AUT-T72 | 2026-11-30 | feature | closed | Author or rescue steps in plain language; the LLM is opt-in | built: NEXT_STEPS.md phases 6, 27 |
+| AUT-T73 | 2026-11-30 | feature | closed | As the owner, I want to write a task as Gherkin or have the LLM draft steps, so that I can start a task without recording it | built: NEXT_STEPS.md phase 6; FlowAuthoringService |
+| AUT-T74 | 2026-11-30 | feature | closed | As the owner, I want an opt-in LLM to repair one step that fails to resolve, with masked steps never sent, so that a run survives a redesign without me | built: NEXT_STEPS.md phase 27; AUT-T31 (12f53f3) |
+| AUT-T75 | 2026-11-30 | feature | closed | Replay a task faithfully with self-healing element resolution and real control flow | built: NEXT_STEPS.md phases 4, 5, 14-16, 30, 33, 35 |
+| AUT-T76 | 2026-11-30 | feature | closed | Find the element again after a site redesign | built: NEXT_STEPS.md phases 30, 35 |
+| AUT-T77 | 2026-11-30 | feature | closed | As the owner, I want every element remembered eight ways and re-learned on a fallback match, so that a task keeps working when the markup changes | built: NEXT_STEPS.md phases 30, 35; FingerprintResolver |
+| AUT-T78 | 2026-11-30 | feature | closed | Walk the step tree with bindings, outputs and control flow | built: NEXT_STEPS.md phases 4, 5, 14-16, 33 |
+| AUT-T79 | 2026-11-30 | feature | closed | As the owner, I want steps to bind values, emit outputs and take parameters, so that one task serves many inputs | built: NEXT_STEPS.md phases 4, 5, 15, 16 |
+| AUT-T80 | 2026-11-30 | feature | closed | As the owner, I want waits that really wait and zoom as a step, so that slow or dense pages replay reliably | built: NEXT_STEPS.md phases 14, 33 |
+| AUT-T81 | 2026-11-30 | feature | closed | Datasets, harvesting and one SQLite store | built: NEXT_STEPS.md phases 9, 11, 17, 22, 36 |
+| AUT-T82 | 2026-11-30 | feature | closed | Harvest a page into a dataset and loop over it | built: NEXT_STEPS.md phases 9, 11, 22 |
+| AUT-T83 | 2026-11-30 | feature | closed | As the owner, I want to harvest a list on a page into a dataset, nested fields as columns, and loop a task over it, so that one recording handles many rows | built: NEXT_STEPS.md phases 9, 11, 22 |
+| AUT-T84 | 2026-11-30 | feature | closed | Everything lives in one SQLite database; files only travel | built: NEXT_STEPS.md phase 36 |
+| AUT-T85 | 2026-11-30 | feature | closed | As the owner, I want collections, datasets, schedules, runs and settings in one SQLite database with a one-time legacy import, so that nothing is lost between versions | built: NEXT_STEPS.md phase 36; AUT-LAW-1 |
+| AUT-T86 | 2026-11-30 | feature | closed | As the owner, I want Automata's provider, theme and LLM keys to live in MindAttic Vault, so that they are set once for every app | built: fab8d57 (AUT-T27) |
+| AUT-T87 | 2026-11-30 | feature | closed | The headless runner, scheduling, park and resume | built: NEXT_STEPS.md phases 7, 7b, 8, 8b-8e, 31 |
+| AUT-T88 | 2026-11-30 | feature | closed | automata-runner runs tasks in off-screen lanes, one task at a time | built: NEXT_STEPS.md phases 7, 31 |
+| AUT-T89 | 2026-11-30 | feature | closed | As the owner, I want automata-runner to run a task in an off-screen lane from the command line, so that tasks run without the window | built: NEXT_STEPS.md phases 7, 31 |
+| AUT-T90 | 2026-11-30 | feature | closed | As the owner, I want a Runs tab with each run's events and outputs, so that I can see what happened while I was away | built: NEXT_STEPS.md phase 7b |
+| AUT-T91 | 2026-11-30 | feature | closed | Schedules with several triggers, chains, park and resume | built: NEXT_STEPS.md phases 8, 8b-8e |
+| AUT-T92 | 2026-11-30 | feature | closed | As the owner, I want to schedule a task with several triggers and chains from the Schedule tab, so that chores run on their own | built: NEXT_STEPS.md phases 8, 8b, 8e |
+| AUT-T93 | 2026-11-30 | feature | closed | As the owner, I want a long wait to park, release its lane and resume on a later tick, with a live lane strip, so that waits cost nothing | built: NEXT_STEPS.md phases 8c, 8d |
+| AUT-T94 | 2026-11-30 | feature | closed | Built and deployed by the shared run menu | built: 7177f42 |
+| AUT-T95 | 2026-11-30 | feature | open | Automata runs only from R:\MindAttic\Apps; the old C:\Apps\Automata copy is gone | — |

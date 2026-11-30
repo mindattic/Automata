@@ -339,6 +339,10 @@ Beyond the NUnit tests in `Automata.Tests`, four acceptance harnesses drive the 
 - Attaching a file inside a cross-origin frame is out, because that needs a handle on the element and a handle does not cross an origin boundary.
 - Scheduled runs need a logged-on user session (see [Command-line runner](#command-line-runner)).
 
+## Scope
+
+The complete product, built and planned, is written down in [SPEC.md](SPEC.md): every epic, feature and story with its ticket, and what is never in the product. The current finish line is [RELEASE.md](RELEASE.md): Automata 3.0 (MS-85), which is also the finished product.
+
 ## Documentation
 
 - Status, history and remaining work: [NEXT_STEPS.md](../NEXT_STEPS.md)
