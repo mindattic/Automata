@@ -201,4 +201,4 @@ Docs and tag that describe 3.0 as it ships; this is the polish-and-release step.
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from overview, BIBLE, NEXT_STEPS.md, the code and the ticket history; built work filed as AUT-T65..T94; the deploy cleanup seated under AUT-T95 | MAT-T390 |
-| 2026-11-30 | MAT-T462 source-to-sea pass: 4 renamed, 0 buckets dissolved (3.0 documentation is the milestone's polish-and-release), 2 requires added, 1 platform link (Scheduler owns the tick); place in the ecosystem and platform owners named | MAT-T467 |
+| 2026-11-30 | MAT-T462 single-source pass: 4 renamed, 0 buckets dissolved (3.0 documentation is the milestone's polish-and-release), 2 requires added, 1 platform link (Scheduler owns the tick); place in the ecosystem and platform owners named | MAT-T467 |
