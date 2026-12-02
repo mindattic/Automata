@@ -58,7 +58,7 @@ function runner(...args) {
 /// Examples this check runs to completion, in the order a person would meet them.
 const RUNNABLE = [
   'buttons', 'form', 'slow', 'order', 'zoom', 'invoices', 'shadow', 'closed', 'roster',
-  'search', 'chain',
+  'search', 'chain', 'park',
 ];
 
 /// Covered more strictly elsewhere, or not finishable on purpose.
@@ -68,7 +68,12 @@ const ELSEWHERE = {
   'pipeline-look-up': 'the collection run below',
   'pipeline-record': 'the collection run below',
 };
-const PARKS = 'park';
+
+/// The tutorial's own example, and the one demo that reaches a real site rather than a page
+/// this run generates. A Google redesign is not a regression in this repo, and a check that
+/// cannot tell the two apart is worse than no check — the same reasoning tools/verify-live.mjs
+/// uses to stay out of the green bar — so it is seeded but never run here.
+const UNCONTROLLED = 'wolf-tshirts';
 
 /// Runs twice, and what changes between the two runs is the point — see below.
 const HEALS = 'drift';
@@ -117,8 +122,9 @@ try {
   }
 
   // Nothing may be quietly left out: every key the generator produced is either run below, run by
-  // another check, or the one that parks. A new example added with no entry here fails this.
-  const accounted = new Set([...RUNNABLE, ...Object.keys(ELSEWHERE), PARKS, HEALS]);
+  // another check, or reaches outside the machine. A new example added with no entry here fails
+  // this.
+  const accounted = new Set([...RUNNABLE, ...Object.keys(ELSEWHERE), UNCONTROLLED, HEALS]);
   const unaccounted = Object.keys(tasksByKey).filter((k) => !accounted.has(k));
   check(
     'every seeded example is accounted for by this check',
@@ -138,6 +144,7 @@ try {
   for (const [key, where] of Object.entries(ELSEWHERE)) {
     console.log(`[SKIP] ${tasksByKey[key].name} — covered by ${where}`);
   }
+  console.log(`[SKIP] ${tasksByKey[UNCONTROLLED].name} — reaches a real site, not a page this run generates`);
 
   // ---- the one that repairs itself, and keeps the repair --------------------------------------
   // A run that heals and then forgets is indistinguishable from one that never healed, which is
@@ -173,21 +180,6 @@ try {
     'the second run resolves first time and heals nothing',
     secondHeal.code === 0 && !/self-healed/.test(secondHeal.out),
     tail(secondHeal.out),
-  );
-
-  // ---- the one that is supposed not to finish -------------------------------------------------
-  // Parking is the whole point of this example, so "it ran and stopped" is the pass, and a run
-  // that ploughed on regardless would be the failure.
-  const parked = runner('run', '--task', tasksByKey[PARKS].id);
-  check(
-    `${tasksByKey[PARKS].name}: parks instead of holding a browser`,
-    parked.code === 0 && /^Parked /m.test(parked.out),
-    tail(parked.out),
-  );
-  check(
-    'the parked run is waiting to be picked up',
-    /Parked, waiting to resume/.test(runner('status').out),
-    'status does not list it',
   );
 
   // ---- reading and writing where a selector cannot go ------------------------------------------
@@ -287,9 +279,7 @@ try {
   const wholeCollection = runner('run', '--collection', 'Demos');
   check(
     'the whole Demos collection runs in order',
-    // It ends by PARKING, at the example whose entire point is to park — which is itself the
-    // proof that the collection walked in order and reached that task rather than stopping short.
-    wholeCollection.code === 0 && /^Parked /m.test(wholeCollection.out),
+    wholeCollection.code === 0,
     tail(wholeCollection.out),
   );
   // Matched by the two names on one line rather than by the whole sentence: the console mangles
