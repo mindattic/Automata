@@ -6,7 +6,7 @@
 .DESCRIPTION
     Copied from MindAttic.Agency\shared\templates\run.ps1 (Write-RunPs1 in deploy-lib.ps1). run.bat beside it
     (Write-RunBat) opens the same menu on a double-click. Everything else lives in deploy-lib.ps1's Invoke-AppRun:
-      1) Redeploy     build and deploy Debug and Release to R:\MindAttic\Apps\<repo>\{Debug,Release}
+      1) Redeploy     build Release and deploy it flat to <Release folder>\<repo> (R:\Apps\Automata here)
       2) Run Debug    the dev/test copy, in this console; extra arguments pass through to the app
       3) Run Release  the standalone copy, started the way a double-click would start it
     Picks combine: 13 is Deploy & Run (redeploy, then run the installed Release copy).

@@ -25,7 +25,7 @@ file lists closed, the periodic tick owned by MindAttic.Scheduler, deployed only
 - The replay and workflow engines with the self-healing resolver.
 - Datasets, harvesting and one SQLite store; settings in MindAttic Vault.
 - The headless runner, schedules, chains, park and resume.
-- Deployment through the shared run menu to `R:\MindAttic\Apps\Automata`.
+- Deployment through the shared run menu to the Release folder, `R:\Apps\Automata`.
 
 ### 2.2 Never in the product
 - **Several instances running the same task at once:** cut in phase 31 with every other form of concurrency. One
@@ -148,9 +148,9 @@ Replay a task faithfully, with self-healing resolution and real control flow.
 
 #### F4.3 Deploy — AUT-T94 — built
 - **S4.3.1 Automata on R:** — AUT-T50 — built
-  As the owner, I want Automata.App and automata-runner deployed to `R:\MindAttic\Apps\Automata\Debug` and
-  `\Release`, so that I launch the current build.
-  Evidence: 7177f42.
+  As the owner, I want Automata.App and automata-runner deployed as one Release build to `R:\Apps\Automata`,
+  so that I launch the current build and the Scheduler's tick runs the released runner.
+  Evidence: 7177f42, AUT-T99.
 
 ### E5. Ship-ready engine — AUT-T53 — MS-85
 The engine gaps NEXT_STEPS.md lists, closed.

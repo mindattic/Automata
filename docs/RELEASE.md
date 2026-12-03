@@ -15,7 +15,7 @@ web chores on sites with no API.
 
 ## 2. The milestone: Automata 3.0 {#milestone}
 - **Milestone:** MS-85, "Automata 3.0: owner-verified record, replay and schedule"
-- **Published means:** an internal tool on `R:\MindAttic\Apps\Automata\{Debug,Release}` (`Automata.App.exe` and
+- **Published means:** an internal tool in the Release folder, `R:\Apps\Automata` (`Automata.App.exe` and
   `automata-runner.exe`), deployed by `run.ps1`. Version 3.0.0, tagged `v3.0.0`.
 - **The natural stopping point:** v3 phases 1-36 are built (NEXT_STEPS.md). What is left is closing the gaps that
   file itself lists: the demo harness has three failures, a dataset cannot be deleted from the UI, the runner still
@@ -26,7 +26,7 @@ web chores on sites with no API.
 ## 3. Done when (acceptance checks)
 1. build — `Automata.slnx` builds clean on main.
 2. harness — `node tools/verify-demos.mjs` passes every check.
-3. exists — `R:\MindAttic\Apps\Automata\Release\Automata.App.exe`.
+3. exists — `R:\Apps\Automata\Automata.App.exe` and `R:\Apps\Automata\automata-runner.exe`.
 4. signoff — the owner records a Google search by hand, refines it in the editor and replays it.
 
 ## 4. Epics, in priority order
@@ -47,7 +47,8 @@ Every item once listed here is a permanent exclusion and now lives in `docs/SPEC
 - SQLite store (EF Core 10) with one-time legacy import: phase 36; 589 NUnit tests, `verify-ui` 84/84,
   `verify-js` 13/13, `verify-shop` passing at that point.
 - Settings and LLM keys in MindAttic Vault (fab8d57); Media.Capture packages (a2c16c3); recent fixes AUT-T41..T49.
-- Shared run menu deploying to `R:\MindAttic\Apps\Automata` (7177f42); both Debug and Release exist there.
+- Shared run menu deploying one flat Release build to `R:\Apps\Automata` (MAT-T550, AUT-T99); MindAttic.Scheduler's
+  Automata.Tick runs `automata-runner.exe` from there.
 - On AutoWebNav 5.0.0 and MindAttic.Components.Wpf 19.0.0.
 
 ## 7. Decision record
