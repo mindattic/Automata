@@ -75,12 +75,12 @@ _Nothing recorded yet._
 | AUT-T52 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: Automata, Auto.GamePlay, Auto.WebNav, Auto.MidjourneyNav | 75947cf, b68116c, e0a3495, 2c20af8 |
 | AUT-T53 | 2026-11-27 | feature | open | Automata 3.0 is complete as an engine: its demos pass, scheduling belongs to MindAttic.Scheduler, datasets can be managed and it runs from R: | — |
 | AUT-T54 | 2026-11-27 | feature | open | Polish and release 3.0: the documentation describes Automata 3.0 as it ships and v3.0.0 is tagged | — |
-| AUT-T55 | 2026-11-27 | feature | open | Every bundled demo runs and passes its checks | — |
+| AUT-T55 | 2026-11-27 | feature | closed | Every bundled demo runs and passes its checks | children done |
 | AUT-T56 | 2026-11-27 | feature | open | MindAttic.Scheduler owns the periodic tick; Automata stops registering its own Task Scheduler job | — |
 | AUT-T57 | 2026-11-27 | feature | open | Datasets can be removed from the Data tab | — |
 | AUT-T58 | 2026-11-27 | feature | open | The documentation describes Automata 3.0 and keeps the phase history apart from the current guide | — |
 | AUT-T59 | 2026-11-27 | feature | open | v3.0.0 tagged once the milestone checks pass | — |
-| AUT-T60 | 2026-11-27 | fix | open | Fix the three tools/verify-demos.mjs failures recorded in NEXT_STEPS.md phase 36: the park example (now a 5-second wait) no longer parks, and the wolf-tshirts example is missing from the accounted-for list; verify-demos passes every check | — |
+| AUT-T60 | 2026-11-27 | fix | closed | Fix the three tools/verify-demos.mjs failures recorded in NEXT_STEPS.md phase 36: the park example (now a 5-second wait) no longer parks, and the wolf-tshirts example is missing from the accounted-for list; verify-demos passes every check | b3b2ddb |
 | AUT-T61 | 2026-11-27 | feature | open | Data tab: a per-dataset delete (confirm modal, like every other delete) that hides the dataset per HOUSE-LAW-2 (rows kept, name free for reuse only via the existing restore rules); NUnit coverage in DatasetStore tests | — |
 | AUT-T62 | 2026-11-27 | chore | open | After the milestone checks pass, tag v3.0.0 on main and push the tag; note the tag in docs/RELEASE.md section 6 | — |
 | AUT-T63 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | 1488a86 |
@@ -116,3 +116,6 @@ _Nothing recorded yet._
 | AUT-T93 | 2026-11-30 | feature | closed | As the owner, I want a long wait to park, release its lane and resume on a later tick, with a live lane strip, so that waits cost nothing | built: NEXT_STEPS.md phases 8c, 8d |
 | AUT-T94 | 2026-11-30 | feature | closed | Built and deployed by the shared run menu | built: 7177f42 |
 | AUT-T95 | 2026-11-30 | feature | open | Automata runs only from R:\MindAttic\Apps; the old C:\Apps\Automata copy is gone | — |
+| AUT-T96 | 2026-12-03 | chore | open | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | — |
+| AUT-T97 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
+| AUT-T98 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
