@@ -116,6 +116,6 @@ _Nothing recorded yet._
 | AUT-T93 | 2026-11-30 | feature | closed | As the owner, I want a long wait to park, release its lane and resume on a later tick, with a live lane strip, so that waits cost nothing | built: NEXT_STEPS.md phases 8c, 8d |
 | AUT-T94 | 2026-11-30 | feature | closed | Built and deployed by the shared run menu | built: 7177f42 |
 | AUT-T95 | 2026-11-30 | feature | open | Automata runs only from R:\MindAttic\Apps; the old C:\Apps\Automata copy is gone | — |
-| AUT-T96 | 2026-12-03 | chore | open | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | — |
+| AUT-T96 | 2026-12-03 | chore | closed | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | f45b4b3 |
 | AUT-T97 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
-| AUT-T98 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
+| AUT-T98 | 2026-12-03 | chore | closed | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | children done |
