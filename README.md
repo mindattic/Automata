@@ -1,6 +1,10 @@
 <!-- mindattic:readme-pointer v1 | Generated from MindAttic.Agency/shared/readme-pointer (MAT-T355). The documentation lives on the MindAttic wiki; this repo's former README is docs/overview.md, which the wiki uses as its front page. Edit docs/, not this file. -->
 # Automata
 
+<!-- mindattic:showcase -->
+**[&#9654; Watch the tour and see screenshots on mindattic.com](https://mindattic.com/projects/automata/)**
+<!-- /mindattic:showcase -->
+
 Record-once, replay-many browser automation for Windows. Record what you do in a live browser pane, refine it in a visual step editor, and replay it with a resolver that keeps working after a site redesign.
 
 ## [Read the documentation &rarr;](https://mindattic.com/wiki/docs/index.php?title=Automata)
