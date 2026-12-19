@@ -2,7 +2,7 @@
 # Automata
 
 <!-- mindattic:showcase -->
-**[&#9654; Watch the tour and see screenshots on mindattic.com](https://mindattic.com/projects/automata/)**
+[![Automata tour](https://mindattic.com/projects/automata/shots/automata-shot-00.jpg)](https://mindattic.com/projects/automata/)
 <!-- /mindattic:showcase -->
 
 Record-once, replay-many browser automation for Windows. Record what you do in a live browser pane, refine it in a visual step editor, and replay it with a resolver that keeps working after a site redesign.
