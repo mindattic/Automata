@@ -18,4 +18,192 @@ public interface IAutomataMethods
     /// <summary>Greets the name and counts the greeting.</summary>
     [HostMethod(AutomataMethodNames.AppGreet)]
     Task<AppGreetResult> AppGreetAsync(AppGreetParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Adds an empty collection (was createCollection).</summary>
+    [HostMethod(AutomataMethodNames.CollectionCreate)]
+    Task<Done> CollectionCreateAsync(AutomataCollectionCreateParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Renames a collection (was renameCollection).</summary>
+    [HostMethod(AutomataMethodNames.CollectionRename)]
+    Task<Done> CollectionRenameAsync(AutomataCollectionRenameParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Copies a collection and its tasks (was duplicateCollection).</summary>
+    [HostMethod(AutomataMethodNames.CollectionDuplicate)]
+    Task<Done> CollectionDuplicateAsync(CollectionRef parameters, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a collection; the renderer has asked first (was deleteCollection).</summary>
+    [HostMethod(AutomataMethodNames.CollectionDelete)]
+    Task<Done> CollectionDeleteAsync(CollectionRef parameters, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the collection's engine settings (was saveCollectionSettings).</summary>
+    [HostMethod(AutomataMethodNames.CollectionSaveSettings)]
+    Task<Done> CollectionSaveSettingsAsync(AutomataCollectionSaveSettingsParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Starts every task of the collection in order (was runCollection).</summary>
+    [HostMethod(AutomataMethodNames.CollectionRun)]
+    Task<Done> CollectionRunAsync(AutomataCollectionRunParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Adds an empty task (was createTask).</summary>
+    [HostMethod(AutomataMethodNames.TaskCreate)]
+    Task<Done> TaskCreateAsync(AutomataTaskCreateParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the whole task; what the store made of it comes back in automata.collections (was saveTask). See TaskStep.withheld for masked steps.</summary>
+    [HostMethod(AutomataMethodNames.TaskSave)]
+    Task<Done> TaskSaveAsync(AutomataTaskSaveParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Renames a task (was renameTask).</summary>
+    [HostMethod(AutomataMethodNames.TaskRename)]
+    Task<Done> TaskRenameAsync(AutomataTaskRenameParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Moves a task to another collection (was moveTask).</summary>
+    [HostMethod(AutomataMethodNames.TaskMove)]
+    Task<Done> TaskMoveAsync(AutomataTaskMoveParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Copies a task (was duplicateTask).</summary>
+    [HostMethod(AutomataMethodNames.TaskDuplicate)]
+    Task<Done> TaskDuplicateAsync(TaskRef parameters, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a task; the renderer has asked first (was deleteTask).</summary>
+    [HostMethod(AutomataMethodNames.TaskDelete)]
+    Task<Done> TaskDeleteAsync(TaskRef parameters, CancellationToken cancellationToken);
+
+    /// <summary>Starts one task (was runTask).</summary>
+    [HostMethod(AutomataMethodNames.TaskRun)]
+    Task<Done> TaskRunAsync(AutomataTaskRunParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The task written as Gherkin (was getFeature and onFeatureView).</summary>
+    [HostMethod(AutomataMethodNames.TaskFeature)]
+    Task<AutomataTaskFeatureResult> TaskFeatureAsync(TaskRef parameters, CancellationToken cancellationToken);
+
+    /// <summary>Resumes the paused run (was continueRun).</summary>
+    [HostMethod(AutomataMethodNames.RunContinue)]
+    Task<Done> RunContinueAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Stops the task or collection run, and a recording at a gap that belongs to it (was cancelRun). A free-text run goes on.</summary>
+    [HostMethod(AutomataMethodNames.RunCancel)]
+    Task<Done> RunCancelAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Starts the free-text AI run on the target page (was run).</summary>
+    [HostMethod(AutomataMethodNames.AiRun)]
+    Task<Done> AiRunAsync(AutomataAiRunParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Stops whichever run is live, the AI's or a task's (was cancel).</summary>
+    [HostMethod(AutomataMethodNames.AiCancel)]
+    Task<Done> AiCancelAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Starts recording a task on the target page (was record).</summary>
+    [HostMethod(AutomataMethodNames.RecordingStart)]
+    Task<Done> RecordingStartAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Runs the task up to a gap and records there; the steps come as automata.recording.gapRecorded (was recordAtGap).</summary>
+    [HostMethod(AutomataMethodNames.RecordingStartAtGap)]
+    Task<Done> RecordingStartAtGapAsync(AutomataRecordingStartAtGapParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Ends the recording and saves its steps; at a gap the parameters are ignored (was stopRecord).</summary>
+    [HostMethod(AutomataMethodNames.RecordingStop)]
+    Task<Done> RecordingStopAsync(AutomataRecordingStopParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Waits for a click on the target page, answered by automata.harvest.picked (was pickHarvest).</summary>
+    [HostMethod(AutomataMethodNames.HarvestPick)]
+    Task<Done> HarvestPickAsync(AutomataHarvestPickParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Stops waiting for a pick (was cancelHarvestPick).</summary>
+    [HostMethod(AutomataMethodNames.HarvestCancelPick)]
+    Task<Done> HarvestCancelPickAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Has the LLM draft steps from a description, into automata.flow (was draftFlow).</summary>
+    [HostMethod(AutomataMethodNames.FlowDraft)]
+    Task<Done> FlowDraftAsync(AutomataFlowDraftParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Checks the edited feature text and makes it the draft; no LLM (was compileFlow).</summary>
+    [HostMethod(AutomataMethodNames.FlowCompile)]
+    Task<Done> FlowCompileAsync(AutomataFlowCompileParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Saves the draft as a collection, its tasks and its datasets (was insertFlow).</summary>
+    [HostMethod(AutomataMethodNames.FlowInsert)]
+    Task<Done> FlowInsertAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Adds or replaces a schedule entry; its last run and due time stay the host's (was saveScheduleEntry).</summary>
+    [HostMethod(AutomataMethodNames.ScheduleSave)]
+    Task<AutomataScheduleSaveResult> ScheduleSaveAsync(AutomataScheduleSaveParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Removes a schedule entry; the log names any that waited for it (was deleteScheduleEntry).</summary>
+    [HostMethod(AutomataMethodNames.ScheduleDelete)]
+    Task<Done> ScheduleDeleteAsync(AutomataScheduleDeleteParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Reads the schedule again and works out what is due now (was getSchedule).</summary>
+    [HostMethod(AutomataMethodNames.ScheduleRefresh)]
+    Task<Done> ScheduleRefreshAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Reads the run history again, with runs started elsewhere (was getRuns).</summary>
+    [HostMethod(AutomataMethodNames.RunsRefresh)]
+    Task<Done> RunsRefreshAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Opens the run logs folder in File Explorer (was openRuns).</summary>
+    [HostMethod(AutomataMethodNames.RunsOpenLogs)]
+    Task<Done> RunsOpenLogsAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Reads the dataset list again (was getDatasets).</summary>
+    [HostMethod(AutomataMethodNames.DatasetsRefresh)]
+    Task<Done> DatasetsRefreshAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Imports files as datasets, replacing those of the same name (was importDataset).</summary>
+    [HostMethod(AutomataMethodNames.DatasetsImport)]
+    Task<Done> DatasetsImportAsync(AutomataDatasetsImportParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Writes a dataset to a file; its name is the one to suggest (was exportDataset).</summary>
+    [HostMethod(AutomataMethodNames.DatasetsExport)]
+    Task<Done> DatasetsExportAsync(AutomataDatasetsExportParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The file name the save dialog starts with: a collection's, a task's, or the workspace's when both are null.</summary>
+    [HostMethod(AutomataMethodNames.ArchiveSuggestName)]
+    Task<AutomataArchiveSuggestNameResult> ArchiveSuggestNameAsync(AutomataArchiveSuggestNameParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Exports one collection or task (was export).</summary>
+    [HostMethod(AutomataMethodNames.ArchiveExport)]
+    Task<Done> ArchiveExportAsync(AutomataArchiveExportParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Imports whatever the file holds, a whole workspace included (was import and importWorkspace).</summary>
+    [HostMethod(AutomataMethodNames.ArchiveImport)]
+    Task<Done> ArchiveImportAsync(AutomataArchiveImportParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Exports every collection, dataset and schedule (was exportWorkspace).</summary>
+    [HostMethod(AutomataMethodNames.ArchiveExportWorkspace)]
+    Task<Done> ArchiveExportWorkspaceAsync(AutomataArchiveExportWorkspaceParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Reads the store again; the first call after a start adds any missing example (was getState).</summary>
+    [HostMethod(AutomataMethodNames.CollectionsRefresh)]
+    Task<Done> CollectionsRefreshAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Compares the examples with the ones this build ships, into automata.demos (was surveyDemos).</summary>
+    [HostMethod(AutomataMethodNames.DemosSurvey)]
+    Task<Done> DemosSurveyAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Puts every example back to the version this build ships, then answers (was regenerateDemos).</summary>
+    [HostMethod(AutomataMethodNames.DemosRegenerate)]
+    Task<Done> DemosRegenerateAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Opens MindAttic Vault, the only place keys and engine defaults are edited (was openVault).</summary>
+    [HostMethod(AutomataMethodNames.SettingsOpenVault)]
+    Task<Done> SettingsOpenVaultAsync(AutomataSettingsOpenVaultParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Shows the database file in File Explorer (was openDataFolder).</summary>
+    [HostMethod(AutomataMethodNames.SettingsOpenDataFolder)]
+    Task<Done> SettingsOpenDataFolderAsync(NoParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Remembers where the sidebar is; a field left out stays (was togglePanelDetached and the window's own saving).</summary>
+    [HostMethod(AutomataMethodNames.SettingsSaveLayout)]
+    Task<Done> SettingsSaveLayoutAsync(AutomataSettingsSaveLayoutParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Connects the engine to the target view on the app's DevTools port, which the host knows from its start. Called each time the view is made anew.</summary>
+    [HostMethod(AutomataMethodNames.TargetAttach)]
+    Task<AutomataTargetAttachResult> TargetAttachAsync(AutomataTargetAttachParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>The log so far, for a window that just opened; automata.log.lines carries the rest.</summary>
+    [HostMethod(AutomataMethodNames.LogRead)]
+    Task<LogLines> LogReadAsync(AutomataLogReadParams parameters, CancellationToken cancellationToken);
+
+    /// <summary>Logs what only the renderer knows: a refused or typed navigation, or a sidebar that could not be moved.</summary>
+    [HostMethod(AutomataMethodNames.LogWrite)]
+    Task<Done> LogWriteAsync(AutomataLogWriteParams parameters, CancellationToken cancellationToken);
 }

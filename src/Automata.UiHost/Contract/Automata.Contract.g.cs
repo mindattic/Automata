@@ -16,24 +16,809 @@ public sealed record AppGreetParams(
 public sealed record AppGreetResult(
     [property: JsonPropertyName("text")] string Text);
 
+public sealed record AutomataCollectionCreateParams(
+    [property: JsonPropertyName("name")] string Name);
+
+public sealed record Done();
+
+public sealed record AutomataCollectionRenameParams(
+    [property: JsonPropertyName("collectionId")] string CollectionId,
+    [property: JsonPropertyName("name")] string Name);
+
+public sealed record CollectionRef(
+    [property: JsonPropertyName("collectionId")] string CollectionId);
+
+public sealed record RetryPolicyInfo(
+    [property: JsonPropertyName("maxAttempts")] long MaxAttempts,
+    [property: JsonPropertyName("delayMs")] long DelayMs,
+    [property: JsonPropertyName("backoffMultiplier")] double BackoffMultiplier);
+
+/// <summary>What one scope overrides; a field left out is inherited, and an empty object overrides nothing.</summary>
+public sealed record EngineSettings(
+    [property: JsonPropertyName("defaultStepTimeoutMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? DefaultStepTimeoutMs = null,
+    [property: JsonPropertyName("selfHeal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? SelfHeal = null,
+    [property: JsonPropertyName("allowLlmRepair"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowLlmRepair = null,
+    [property: JsonPropertyName("retry"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RetryPolicyInfo? Retry = null,
+    [property: JsonPropertyName("continueOnStepError"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ContinueOnStepError = null,
+    [property: JsonPropertyName("continueOnTaskError"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ContinueOnTaskError = null,
+    [property: JsonPropertyName("browserProfile"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BrowserProfile = null,
+    [property: JsonPropertyName("screenshotOnFailure"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ScreenshotOnFailure = null,
+    [property: JsonPropertyName("llmProvider"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LlmProvider = null);
+
+/// <param name="Settings">What one scope overrides; a field left out is inherited, and an empty object overrides nothing.</param>
+public sealed record AutomataCollectionSaveSettingsParams(
+    [property: JsonPropertyName("collectionId")] string CollectionId,
+    [property: JsonPropertyName("settings")] EngineSettings Settings);
+
+public sealed record AutomataCollectionRunParams(
+    [property: JsonPropertyName("collectionId")] string CollectionId,
+    [property: JsonPropertyName("allowRepair")] bool AllowRepair);
+
+public sealed record AutomataTaskCreateParams(
+    [property: JsonPropertyName("collectionId")] string CollectionId,
+    [property: JsonPropertyName("name")] string Name);
+
+public sealed record TaskOutputSource(
+    [property: JsonPropertyName("taskId")] string TaskId,
+    [property: JsonPropertyName("outputName")] string OutputName,
+    [property: JsonPropertyName("taskName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TaskName = null);
+
+public sealed record TaskInputField(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("description"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null,
+    [property: JsonPropertyName("default"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Default = null,
+    [property: JsonPropertyName("from"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TaskOutputSource? From = null);
+
+public sealed record TaskOutputField(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("sourceStepId")] string SourceStepId,
+    [property: JsonPropertyName("description"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null,
+    [property: JsonPropertyName("sourceOutputField"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceOutputField = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter<StepKind>))]
+public enum StepKind
+{
+    [JsonStringEnumMemberName("navigate")] Navigate,
+    [JsonStringEnumMemberName("click")] Click,
+    [JsonStringEnumMemberName("typeText")] TypeText,
+    [JsonStringEnumMemberName("setValue")] SetValue,
+    [JsonStringEnumMemberName("pressEnter")] PressEnter,
+    [JsonStringEnumMemberName("check")] Check,
+    [JsonStringEnumMemberName("uncheck")] Uncheck,
+    [JsonStringEnumMemberName("selectRadio")] SelectRadio,
+    [JsonStringEnumMemberName("selectOption")] SelectOption,
+    [JsonStringEnumMemberName("uploadFile")] UploadFile,
+    [JsonStringEnumMemberName("waitForElement")] WaitForElement,
+    [JsonStringEnumMemberName("assertElement")] AssertElement,
+    [JsonStringEnumMemberName("extractText")] ExtractText,
+    [JsonStringEnumMemberName("group")] Group,
+    [JsonStringEnumMemberName("wait")] Wait,
+    [JsonStringEnumMemberName("forEach")] ForEach,
+    [JsonStringEnumMemberName("if")] If,
+    [JsonStringEnumMemberName("else")] Else,
+    [JsonStringEnumMemberName("runTask")] RunTask,
+    [JsonStringEnumMemberName("writeDataset")] WriteDataset,
+    [JsonStringEnumMemberName("extractAll")] ExtractAll,
+    [JsonStringEnumMemberName("setZoom")] SetZoom,
+    [JsonStringEnumMemberName("aggregate")] Aggregate,
+    [JsonStringEnumMemberName("checkElement")] CheckElement,
+}
+
+/// <summary>AutoWebNav's ElementFingerprint.</summary>
+public sealed record TargetElement(
+    [property: JsonPropertyName("tag")] string Tag,
+    [property: JsonPropertyName("classList")] IReadOnlyList<string> ClassList,
+    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Id = null,
+    [property: JsonPropertyName("cssSelector"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CssSelector = null,
+    [property: JsonPropertyName("xPath"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? XPath = null,
+    [property: JsonPropertyName("nameAttr"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NameAttr = null,
+    [property: JsonPropertyName("typeAttr"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TypeAttr = null,
+    [property: JsonPropertyName("visibleText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VisibleText = null,
+    [property: JsonPropertyName("ariaRole"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AriaRole = null,
+    [property: JsonPropertyName("ariaLabel"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AriaLabel = null,
+    [property: JsonPropertyName("nearbyLabelText"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NearbyLabelText = null,
+    [property: JsonPropertyName("placeholder"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Placeholder = null);
+
+public sealed record StepOutputField(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("description"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter<BindingSource>))]
+public enum BindingSource
+{
+    [JsonStringEnumMemberName("literal")] Literal,
+    [JsonStringEnumMemberName("stepOutput")] StepOutput,
+    [JsonStringEnumMemberName("taskInput")] TaskInput,
+    [JsonStringEnumMemberName("datasetColumn")] DatasetColumn,
+    [JsonStringEnumMemberName("datasetRow")] DatasetRow,
+    [JsonStringEnumMemberName("envVar")] EnvVar,
+}
+
+/// <param name="EnvVarName">The variable's name; its value never leaves the host.</param>
+public sealed record Binding(
+    [property: JsonPropertyName("kind")] BindingSource Kind,
+    [property: JsonPropertyName("literal"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Literal = null,
+    [property: JsonPropertyName("prefix"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Prefix = null,
+    [property: JsonPropertyName("suffix"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Suffix = null,
+    [property: JsonPropertyName("sourceTaskId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceTaskId = null,
+    [property: JsonPropertyName("sourceStepId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceStepId = null,
+    [property: JsonPropertyName("outputField"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OutputField = null,
+    [property: JsonPropertyName("parameterName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ParameterName = null,
+    [property: JsonPropertyName("datasetName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DatasetName = null,
+    [property: JsonPropertyName("columnName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ColumnName = null,
+    [property: JsonPropertyName("envVarName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EnvVarName = null,
+    [property: JsonPropertyName("label"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter<WaitKind>))]
+public enum WaitKind
+{
+    [JsonStringEnumMemberName("duration")] Duration,
+    [JsonStringEnumMemberName("untilTimeOfDay")] UntilTimeOfDay,
+    [JsonStringEnumMemberName("untilCondition")] UntilCondition,
+    [JsonStringEnumMemberName("untilSignal")] UntilSignal,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ConditionOperator>))]
+public enum ConditionOperator
+{
+    [JsonStringEnumMemberName("equals")] Equals,
+    [JsonStringEnumMemberName("notEquals")] NotEquals,
+    [JsonStringEnumMemberName("contains")] Contains,
+    [JsonStringEnumMemberName("notEmpty")] NotEmpty,
+    [JsonStringEnumMemberName("empty")] Empty,
+    [JsonStringEnumMemberName("exists")] Exists,
+    [JsonStringEnumMemberName("notExists")] NotExists,
+    [JsonStringEnumMemberName("greaterThan")] GreaterThan,
+    [JsonStringEnumMemberName("lessThan")] LessThan,
+    [JsonStringEnumMemberName("isTrue")] IsTrue,
+    [JsonStringEnumMemberName("isFalse")] IsFalse,
+}
+
+public sealed record Condition(
+    [property: JsonPropertyName("left")] Binding Left,
+    [property: JsonPropertyName("op")] ConditionOperator Op,
+    [property: JsonPropertyName("right"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Binding? Right = null);
+
+/// <param name="TimeOfDay">HH:mm:ss.</param>
+public sealed record Wait(
+    [property: JsonPropertyName("mode")] WaitKind Mode,
+    [property: JsonPropertyName("pollMs")] long PollMs,
+    [property: JsonPropertyName("parkAfterMs")] long ParkAfterMs,
+    [property: JsonPropertyName("durationMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? DurationMs = null,
+    [property: JsonPropertyName("timeOfDay"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TimeOfDay = null,
+    [property: JsonPropertyName("timeZoneId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TimeZoneId = null,
+    [property: JsonPropertyName("condition"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Condition? Condition = null,
+    [property: JsonPropertyName("signalName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SignalName = null,
+    [property: JsonPropertyName("timeoutMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? TimeoutMs = null);
+
+public sealed record ForEachLoop(
+    [property: JsonPropertyName("source")] Binding Source,
+    [property: JsonPropertyName("rowVariableName")] string RowVariableName,
+    [property: JsonPropertyName("inlineValues"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? InlineValues = null);
+
+/// <param name="Format">csv or json.</param>
+public sealed record DatasetWrite(
+    [property: JsonPropertyName("datasetName")] string DatasetName,
+    [property: JsonPropertyName("format")] string Format,
+    [property: JsonPropertyName("columns")] IReadOnlyDictionary<string, Binding> Columns,
+    [property: JsonPropertyName("append")] bool Append,
+    [property: JsonPropertyName("resetOnFirstWrite")] bool ResetOnFirstWrite);
+
+[JsonConverter(typeof(JsonStringEnumConverter<HarvestFieldSource>))]
+public enum HarvestFieldSource
+{
+    [JsonStringEnumMemberName("text")] Text,
+    [JsonStringEnumMemberName("attribute")] Attribute,
+    [JsonStringEnumMemberName("href")] Href,
+}
+
+public sealed record HarvestColumn(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("source")] HarvestFieldSource Source,
+    [property: JsonPropertyName("selector"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Selector = null,
+    [property: JsonPropertyName("attributeName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AttributeName = null);
+
+/// <param name="Format">csv or json.</param>
+public sealed record Harvest(
+    [property: JsonPropertyName("itemSelector")] string ItemSelector,
+    [property: JsonPropertyName("fields")] IReadOnlyList<HarvestColumn> Fields,
+    [property: JsonPropertyName("datasetName")] string DatasetName,
+    [property: JsonPropertyName("format")] string Format,
+    [property: JsonPropertyName("append")] bool Append,
+    [property: JsonPropertyName("expectedCount"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ExpectedCount = null,
+    [property: JsonPropertyName("dedupeBy"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DedupeBy = null,
+    [property: JsonPropertyName("maxRows"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? MaxRows = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter<AggregateFunction>))]
+public enum AggregateFunction
+{
+    [JsonStringEnumMemberName("sum")] Sum,
+    [JsonStringEnumMemberName("count")] Count,
+    [JsonStringEnumMemberName("min")] Min,
+    [JsonStringEnumMemberName("max")] Max,
+    [JsonStringEnumMemberName("average")] Average,
+}
+
+public sealed record Aggregate(
+    [property: JsonPropertyName("datasetName")] string DatasetName,
+    [property: JsonPropertyName("columnName")] string ColumnName,
+    [property: JsonPropertyName("op")] AggregateFunction Op);
+
+/// <param name="Masked">What the step types is a password or other secret.</param>
+/// <param name="ParentStepId">The step this one is a substep of; left out at the top level. Stands in for Core's nested children.</param>
+/// <param name="Withheld">The fields of a masked step that are set but not sent: value, or a binding's typed text as bindings.&lt;field&gt;.literal, .prefix or .suffix. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it.</param>
+public sealed record TaskStep(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("action")] StepKind Action,
+    [property: JsonPropertyName("label")] string Label,
+    [property: JsonPropertyName("pauseForUser")] bool PauseForUser,
+    [property: JsonPropertyName("isCommitPoint")] bool IsCommitPoint,
+    [property: JsonPropertyName("masked")] bool Masked,
+    [property: JsonPropertyName("runTaskOpensStartUrl")] bool RunTaskOpensStartUrl,
+    [property: JsonPropertyName("parentStepId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ParentStepId = null,
+    [property: JsonPropertyName("target"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TargetElement? Target = null,
+    [property: JsonPropertyName("value"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Value = null,
+    [property: JsonPropertyName("url"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url = null,
+    [property: JsonPropertyName("timeoutMs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? TimeoutMs = null,
+    [property: JsonPropertyName("outputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StepOutputField>? Outputs = null,
+    [property: JsonPropertyName("bindings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, Binding>? Bindings = null,
+    [property: JsonPropertyName("withheld"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Withheld = null,
+    [property: JsonPropertyName("wait"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Wait? Wait = null,
+    [property: JsonPropertyName("forEach"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForEachLoop? ForEach = null,
+    [property: JsonPropertyName("condition"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Condition? Condition = null,
+    [property: JsonPropertyName("pairedIfId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PairedIfId = null,
+    [property: JsonPropertyName("runTaskId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RunTaskId = null,
+    [property: JsonPropertyName("runTaskInputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, Binding>? RunTaskInputs = null,
+    [property: JsonPropertyName("writeDataset"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DatasetWrite? WriteDataset = null,
+    [property: JsonPropertyName("harvest"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Harvest? Harvest = null,
+    [property: JsonPropertyName("aggregate"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Aggregate? Aggregate = null,
+    [property: JsonPropertyName("zoomPercent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ZoomPercent = null,
+    [property: JsonPropertyName("settings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EngineSettings? Settings = null);
+
+public sealed record TaskDemoOrigin(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("factoryHash")] string FactoryHash);
+
+/// <param name="Steps">Every step at every depth, each before its substeps, siblings in run order.</param>
+/// <param name="CreatedUtc">When it was made. ISO 8601 UTC.</param>
+/// <param name="ModifiedUtc">When it was last saved. ISO 8601 UTC.</param>
+/// <param name="Demo">Set on a generated example; sent back unchanged.</param>
+public sealed record AutomationTask(
+    [property: JsonPropertyName("schemaVersion")] long SchemaVersion,
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("collectionId")] string CollectionId,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("inputs")] IReadOnlyList<TaskInputField> Inputs,
+    [property: JsonPropertyName("outputs")] IReadOnlyList<TaskOutputField> Outputs,
+    [property: JsonPropertyName("steps")] IReadOnlyList<TaskStep> Steps,
+    [property: JsonPropertyName("createdUtc")] string CreatedUtc,
+    [property: JsonPropertyName("modifiedUtc")] string ModifiedUtc,
+    [property: JsonPropertyName("startUrl"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StartUrl = null,
+    [property: JsonPropertyName("settings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EngineSettings? Settings = null,
+    [property: JsonPropertyName("demo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TaskDemoOrigin? Demo = null);
+
+public sealed record AutomataTaskSaveParams(
+    [property: JsonPropertyName("task")] AutomationTask Task);
+
+public sealed record AutomataTaskRenameParams(
+    [property: JsonPropertyName("taskId")] string TaskId,
+    [property: JsonPropertyName("name")] string Name);
+
+public sealed record AutomataTaskMoveParams(
+    [property: JsonPropertyName("taskId")] string TaskId,
+    [property: JsonPropertyName("toCollectionId")] string ToCollectionId);
+
+public sealed record TaskRef(
+    [property: JsonPropertyName("taskId")] string TaskId);
+
+public sealed record AutomataTaskRunParams(
+    [property: JsonPropertyName("taskId")] string TaskId,
+    [property: JsonPropertyName("allowRepair")] bool AllowRepair);
+
+/// <param name="FeatureText">What a masked step types is left out.</param>
+/// <param name="Reasons">Why Gherkin can't hold all of it.</param>
+public sealed record FeatureView(
+    [property: JsonPropertyName("taskName")] string TaskName,
+    [property: JsonPropertyName("featureText")] string FeatureText,
+    [property: JsonPropertyName("isLossy")] bool IsLossy,
+    [property: JsonPropertyName("reasons")] IReadOnlyList<string> Reasons);
+
+/// <param name="Feature">Null when the task no longer exists.</param>
+public sealed record AutomataTaskFeatureResult(
+    [property: JsonPropertyName("feature")] FeatureView? Feature);
+
+public sealed record NoParams();
+
+public sealed record AutomataAiRunParams(
+    [property: JsonPropertyName("instruction")] string Instruction);
+
+/// <param name="ParentStepId">Null at the top level.</param>
+/// <param name="Index">Where among the parent's substeps the recorded steps go.</param>
+/// <param name="NextStepId">The step the run pauses before; null when the gap is the task's end.</param>
+public sealed record AutomataRecordingStartAtGapParams(
+    [property: JsonPropertyName("taskId")] string TaskId,
+    [property: JsonPropertyName("parentStepId")] string? ParentStepId,
+    [property: JsonPropertyName("index")] long Index,
+    [property: JsonPropertyName("nextStepId")] string? NextStepId);
+
+/// <param name="TaskId">The task to append to; null saves a new one.</param>
+/// <param name="CollectionId">Where a new task goes.</param>
+/// <param name="Name">A new task's name; null for the default.</param>
+public sealed record AutomataRecordingStopParams(
+    [property: JsonPropertyName("taskId")] string? TaskId,
+    [property: JsonPropertyName("collectionId")] string? CollectionId,
+    [property: JsonPropertyName("name")] string? Name);
+
+[JsonConverter(typeof(JsonStringEnumConverter<HarvestPickMode>))]
+public enum HarvestPickMode
+{
+    [JsonStringEnumMemberName("row")] Row,
+    [JsonStringEnumMemberName("field")] Field,
+}
+
+/// <param name="ItemSelector">field: the row the value is picked inside.</param>
+public sealed record AutomataHarvestPickParams(
+    [property: JsonPropertyName("mode")] HarvestPickMode Mode,
+    [property: JsonPropertyName("itemSelector")] string? ItemSelector);
+
+public sealed record AutomataFlowDraftParams(
+    [property: JsonPropertyName("description")] string Description);
+
+public sealed record AutomataFlowCompileParams(
+    [property: JsonPropertyName("featureText")] string FeatureText);
+
+[JsonConverter(typeof(JsonStringEnumConverter<ScheduleTarget>))]
+public enum ScheduleTarget
+{
+    [JsonStringEnumMemberName("collection")] Collection,
+    [JsonStringEnumMemberName("task")] Task,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ScheduleTriggerKind>))]
+public enum ScheduleTriggerKind
+{
+    [JsonStringEnumMemberName("manual")] Manual,
+    [JsonStringEnumMemberName("cron")] Cron,
+    [JsonStringEnumMemberName("interval")] Interval,
+    [JsonStringEnumMemberName("oneShot")] OneShot,
+    [JsonStringEnumMemberName("afterEntry")] AfterEntry,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ScheduleRequiredOutcome>))]
+public enum ScheduleRequiredOutcome
+{
+    [JsonStringEnumMemberName("succeeded")] Succeeded,
+    [JsonStringEnumMemberName("failed")] Failed,
+    [JsonStringEnumMemberName("completed")] Completed,
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ScheduleCatchUp>))]
+public enum ScheduleCatchUp
+{
+    [JsonStringEnumMemberName("skip")] Skip,
+    [JsonStringEnumMemberName("runOnceImmediately")] RunOnceImmediately,
+}
+
+public sealed record ScheduleTrigger(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("kind")] ScheduleTriggerKind Kind,
+    [property: JsonPropertyName("enabled")] bool Enabled,
+    [property: JsonPropertyName("requiredOutcome")] ScheduleRequiredOutcome RequiredOutcome,
+    [property: JsonPropertyName("catchUp")] ScheduleCatchUp CatchUp,
+    [property: JsonPropertyName("cronExpression"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CronExpression = null,
+    [property: JsonPropertyName("timeZoneId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TimeZoneId = null,
+    [property: JsonPropertyName("intervalSeconds"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? IntervalSeconds = null,
+    [property: JsonPropertyName("anchorUtc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnchorUtc = null,
+    [property: JsonPropertyName("fireAtUtc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FireAtUtc = null,
+    [property: JsonPropertyName("afterEntryId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AfterEntryId = null);
+
+/// <param name="Triggers">One to eight.</param>
+/// <param name="Id">Left out for a new entry.</param>
+public sealed record ScheduleEdit(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("enabled")] bool Enabled,
+    [property: JsonPropertyName("target")] ScheduleTarget Target,
+    [property: JsonPropertyName("targetId")] string TargetId,
+    [property: JsonPropertyName("triggers")] IReadOnlyList<ScheduleTrigger> Triggers,
+    [property: JsonPropertyName("id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Id = null);
+
+public sealed record AutomataScheduleSaveParams(
+    [property: JsonPropertyName("entry")] ScheduleEdit Entry);
+
+/// <param name="Error">Why it wasn't saved, to show at the entry; null when it was.</param>
+public sealed record AutomataScheduleSaveResult(
+    [property: JsonPropertyName("error")] string? Error);
+
+public sealed record AutomataScheduleDeleteParams(
+    [property: JsonPropertyName("entryId")] string EntryId);
+
+/// <param name="Paths">The .csv and .json files chosen.</param>
+public sealed record AutomataDatasetsImportParams(
+    [property: JsonPropertyName("paths")] IReadOnlyList<string> Paths);
+
+public sealed record AutomataDatasetsExportParams(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("path")] string Path);
+
+public sealed record AutomataArchiveSuggestNameParams(
+    [property: JsonPropertyName("collectionId")] string? CollectionId,
+    [property: JsonPropertyName("taskId")] string? TaskId);
+
+public sealed record AutomataArchiveSuggestNameResult(
+    [property: JsonPropertyName("fileName")] string FileName);
+
+/// <param name="CollectionId">Set this or taskId.</param>
+/// <param name="Path">Its extension is the format: .automata.zip, .automata.json, or .json for a Chrome Recorder flow (a task only).</param>
+public sealed record AutomataArchiveExportParams(
+    [property: JsonPropertyName("collectionId")] string? CollectionId,
+    [property: JsonPropertyName("taskId")] string? TaskId,
+    [property: JsonPropertyName("path")] string Path);
+
+/// <param name="Path">An Automata .zip or .json, or a Chrome Recorder .json.</param>
+public sealed record AutomataArchiveImportParams(
+    [property: JsonPropertyName("path")] string Path);
+
+/// <param name="Path">An .automata.json.</param>
+public sealed record AutomataArchiveExportWorkspaceParams(
+    [property: JsonPropertyName("path")] string Path);
+
+/// <param name="Setting">The setting to open at; null for Automata's tab.</param>
+public sealed record AutomataSettingsOpenVaultParams(
+    [property: JsonPropertyName("setting")] string? Setting);
+
+/// <summary>The detached sidebar's normal bounds, never those of a maximised or minimised window; left and top are left out until it has been placed.</summary>
+public sealed record SidebarWindowBounds(
+    [property: JsonPropertyName("width")] long Width,
+    [property: JsonPropertyName("height")] long Height,
+    [property: JsonPropertyName("left"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Left = null,
+    [property: JsonPropertyName("top"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Top = null);
+
+public sealed record AutomataSettingsSaveLayoutParams(
+    [property: JsonPropertyName("sidebarWidth"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? SidebarWidth = null,
+    [property: JsonPropertyName("panelDetached"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PanelDetached = null,
+    [property: JsonPropertyName("panelWindow"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SidebarWindowBounds? PanelWindow = null);
+
+/// <param name="TargetId">BrowserState.targetId of the target view: the only page to attach to.</param>
+public sealed record AutomataTargetAttachParams(
+    [property: JsonPropertyName("targetId")] string TargetId);
+
+/// <param name="Error">Why the engine can't drive the page; null when it can.</param>
+public sealed record AutomataTargetAttachResult(
+    [property: JsonPropertyName("error")] string? Error);
+
+/// <param name="After">Lines numbered above this; 0 for all the host still holds.</param>
+public sealed record AutomataLogReadParams(
+    [property: JsonPropertyName("after")] long After);
+
+/// <param name="FirstSequence">The number of lines[0]; each line after it is one higher.</param>
+/// <param name="Lines">Oldest first, each stamped [HH:mm:ss].</param>
+public sealed record LogLines(
+    [property: JsonPropertyName("firstSequence")] long FirstSequence,
+    [property: JsonPropertyName("lines")] IReadOnlyList<string> Lines);
+
+public sealed record AutomataLogWriteParams(
+    [property: JsonPropertyName("line")] string Line);
+
 /// <param name="StartedAt">ISO 8601 UTC time.</param>
 public sealed record AppStatusState(
     [property: JsonPropertyName("startedAt")] string StartedAt,
     [property: JsonPropertyName("greetings")] long Greetings);
 
+/// <param name="Tasks">In run order.</param>
+public sealed record TaskCollection(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("tasks")] IReadOnlyList<AutomationTask> Tasks,
+    [property: JsonPropertyName("settings"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EngineSettings? Settings = null);
+
+/// <summary>The whole tree (was onState and onTaskChanged).</summary>
+/// <param name="DemoCollectionId">The generated Demos collection; null when there is none.</param>
+public sealed record CollectionsState(
+    [property: JsonPropertyName("collections")] IReadOnlyList<TaskCollection> Collections,
+    [property: JsonPropertyName("demoCollectionId")] string? DemoCollectionId);
+
+[JsonConverter(typeof(JsonStringEnumConverter<StepRunStatus>))]
+public enum StepRunStatus
+{
+    [JsonStringEnumMemberName("running")] Running,
+    [JsonStringEnumMemberName("paused")] Paused,
+    [JsonStringEnumMemberName("passed")] Passed,
+    [JsonStringEnumMemberName("healed")] Healed,
+    [JsonStringEnumMemberName("skipped")] Skipped,
+    [JsonStringEnumMemberName("failed")] Failed,
+}
+
+/// <param name="Message">Never what a masked step typed.</param>
+public sealed record StepRunState(
+    [property: JsonPropertyName("status")] StepRunStatus Status,
+    [property: JsonPropertyName("message"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message = null);
+
+/// <param name="Running">A task, a collection or the AI is running (was onRunState).</param>
+/// <param name="PausedStepId">The step automata.run.continue resumes (was onPaused).</param>
+/// <param name="Steps">By step id; cleared when a run starts, kept when it ends (was onStepEvent).</param>
+/// <param name="LockReason">Why the target page's address bar is locked, recording included; null when it isn't.</param>
+public sealed record RunState(
+    [property: JsonPropertyName("running")] bool Running,
+    [property: JsonPropertyName("pausedStepId")] string? PausedStepId,
+    [property: JsonPropertyName("steps")] IReadOnlyDictionary<string, StepRunState> Steps,
+    [property: JsonPropertyName("lockReason")] string? LockReason);
+
+/// <param name="Active">Was onRecordingState.</param>
+/// <param name="Steps">What has been recorded so far; empty when not recording (was onRecordedSteps).</param>
+public sealed record RecordingState(
+    [property: JsonPropertyName("active")] bool Active,
+    [property: JsonPropertyName("steps")] IReadOnlyList<TaskStep> Steps);
+
+/// <param name="Attached">The engine can record on and drive the target page.</param>
+/// <param name="Error">Why it can't; null while it can or hasn't tried.</param>
+public sealed record TargetState(
+    [property: JsonPropertyName("attached")] bool Attached,
+    [property: JsonPropertyName("error")] string? Error);
+
+[JsonConverter(typeof(JsonStringEnumConverter<FlowProblemSeverity>))]
+public enum FlowProblemSeverity
+{
+    [JsonStringEnumMemberName("warning")] Warning,
+    [JsonStringEnumMemberName("error")] Error,
+}
+
+public sealed record FlowProblem(
+    [property: JsonPropertyName("severity")] FlowProblemSeverity Severity,
+    [property: JsonPropertyName("line")] long Line,
+    [property: JsonPropertyName("message")] string Message);
+
+/// <param name="Steps">One line per step, indented by depth.</param>
+public sealed record FlowDraftTask(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("steps")] IReadOnlyList<string> Steps);
+
+public sealed record FlowDraftDataset(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("rows")] long Rows);
+
+/// <param name="Provider">Who wrote it: a provider, or 'your edit'.</param>
+public sealed record FlowDraftView(
+    [property: JsonPropertyName("featureText")] string FeatureText,
+    [property: JsonPropertyName("provider")] string Provider,
+    [property: JsonPropertyName("attempts")] long Attempts,
+    [property: JsonPropertyName("canInsert")] bool CanInsert,
+    [property: JsonPropertyName("diagnostics")] IReadOnlyList<FlowProblem> Diagnostics,
+    [property: JsonPropertyName("tasks")] IReadOnlyList<FlowDraftTask> Tasks,
+    [property: JsonPropertyName("datasets")] IReadOnlyList<FlowDraftDataset> Datasets,
+    [property: JsonPropertyName("collectionName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CollectionName = null);
+
+/// <param name="Drafting">The LLM is writing; false again on a failure (was onDraftFailed).</param>
+/// <param name="Draft">The draft automata.flow.insert would save; null when there is none (was onFlowDraft).</param>
+public sealed record FlowState(
+    [property: JsonPropertyName("drafting")] bool Drafting,
+    [property: JsonPropertyName("draft")] FlowDraftView? Draft);
+
+/// <param name="Reason">Why it is or isn't due, in words.</param>
+/// <param name="Chain">The entries that start after this one succeeds, by id.</param>
+/// <param name="TargetName">Left out when the task or collection no longer exists.</param>
+public sealed record ScheduleRow(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("enabled")] bool Enabled,
+    [property: JsonPropertyName("target")] ScheduleTarget Target,
+    [property: JsonPropertyName("targetId")] string TargetId,
+    [property: JsonPropertyName("triggers")] IReadOnlyList<ScheduleTrigger> Triggers,
+    [property: JsonPropertyName("due")] bool Due,
+    [property: JsonPropertyName("reason")] string Reason,
+    [property: JsonPropertyName("chain")] IReadOnlyList<string> Chain,
+    [property: JsonPropertyName("targetName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TargetName = null,
+    [property: JsonPropertyName("nextDueUtc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NextDueUtc = null,
+    [property: JsonPropertyName("lastRunUtc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LastRunUtc = null,
+    [property: JsonPropertyName("lastOutcome"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LastOutcome = null);
+
+public sealed record TimeZoneOption(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("label")] string Label);
+
+/// <summary>Was onSchedule.</summary>
+public sealed record ScheduleState(
+    [property: JsonPropertyName("entries")] IReadOnlyList<ScheduleRow> Entries,
+    [property: JsonPropertyName("timeZones")] IReadOnlyList<TimeZoneOption> TimeZones,
+    [property: JsonPropertyName("localTimeZoneId")] string LocalTimeZoneId);
+
+/// <param name="ResumeAtUtc">When the wait ends. ISO 8601 UTC.</param>
+public sealed record RunParked(
+    [property: JsonPropertyName("resumeAtUtc")] string ResumeAtUtc,
+    [property: JsonPropertyName("reason")] string Reason,
+    [property: JsonPropertyName("stepLabel")] string StepLabel,
+    [property: JsonPropertyName("taskName")] string TaskName,
+    [property: JsonPropertyName("due")] bool Due);
+
+/// <param name="Trigger">manual, or what started it.</param>
+/// <param name="StartedUtc">When it started. ISO 8601 UTC.</param>
+/// <param name="Success">Left out until it ends.</param>
+/// <param name="Parked">Set while the run waits outside any process.</param>
+public sealed record RunRow(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("target")] ScheduleTarget Target,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("trigger")] string Trigger,
+    [property: JsonPropertyName("startedUtc")] string StartedUtc,
+    [property: JsonPropertyName("endedUtc"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EndedUtc = null,
+    [property: JsonPropertyName("success"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Success = null,
+    [property: JsonPropertyName("summary"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Summary = null,
+    [property: JsonPropertyName("parked"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RunParked? Parked = null);
+
+/// <summary>Was onRuns.</summary>
+/// <param name="Runs">The latest 25, newest first.</param>
+public sealed record RunsState(
+    [property: JsonPropertyName("runs")] IReadOnlyList<RunRow> Runs);
+
+public sealed record DatasetRow(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("columns")] IReadOnlyList<string> Columns,
+    [property: JsonPropertyName("rows")] long Rows);
+
+/// <summary>Was onDatasets.</summary>
+public sealed record DatasetsState(
+    [property: JsonPropertyName("datasets")] IReadOnlyList<DatasetRow> Datasets);
+
+[JsonConverter(typeof(JsonStringEnumConverter<DemoStatus>))]
+public enum DemoStatus
+{
+    [JsonStringEnumMemberName("missing")] Missing,
+    [JsonStringEnumMemberName("current")] Current,
+    [JsonStringEnumMemberName("stale")] Stale,
+    [JsonStringEnumMemberName("edited")] Edited,
+}
+
+public sealed record DemoRow(
+    [property: JsonPropertyName("key")] string Key,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("state")] DemoStatus State,
+    [property: JsonPropertyName("taskId"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TaskId = null);
+
+/// <summary>Unset until the first automata.demos.survey (was onDemoSurvey).</summary>
+/// <param name="Root">The folder the example pages are written to.</param>
+public sealed record DemosState(
+    [property: JsonPropertyName("root")] string Root,
+    [property: JsonPropertyName("items")] IReadOnlyList<DemoRow> Items);
+
+[JsonConverter(typeof(JsonStringEnumConverter<AutomataTheme>))]
+public enum AutomataTheme
+{
+    [JsonStringEnumMemberName("dark")] Dark,
+    [JsonStringEnumMemberName("light")] Light,
+}
+
+/// <summary>The built-in value of every engine setting, under all scopes.</summary>
+public sealed record EngineFloor(
+    [property: JsonPropertyName("defaultStepTimeoutMs")] long DefaultStepTimeoutMs,
+    [property: JsonPropertyName("selfHeal")] bool SelfHeal,
+    [property: JsonPropertyName("allowLlmRepair")] bool AllowLlmRepair,
+    [property: JsonPropertyName("retry")] RetryPolicyInfo Retry,
+    [property: JsonPropertyName("continueOnStepError")] bool ContinueOnStepError,
+    [property: JsonPropertyName("continueOnTaskError")] bool ContinueOnTaskError,
+    [property: JsonPropertyName("browserProfile")] string BrowserProfile,
+    [property: JsonPropertyName("screenshotOnFailure")] bool ScreenshotOnFailure,
+    [property: JsonPropertyName("llmProvider")] string LlmProvider);
+
+/// <summary>Republished when a save in MindAttic Vault changes them (was onSettings).</summary>
+/// <param name="Provider">The chosen LLM provider's name.</param>
+/// <param name="AnyKeyConfigured">Whether any provider has a key; never the key itself.</param>
+/// <param name="BorderRadius">Pixels.</param>
+/// <param name="EngineFloor">The built-in value of every engine setting, under all scopes.</param>
+/// <param name="PanelWindow">The detached sidebar's normal bounds, never those of a maximised or minimised window; left and top are left out until it has been placed.</param>
+public sealed record SettingsState(
+    [property: JsonPropertyName("provider")] string Provider,
+    [property: JsonPropertyName("anyKeyConfigured")] bool AnyKeyConfigured,
+    [property: JsonPropertyName("theme")] AutomataTheme Theme,
+    [property: JsonPropertyName("borderRadius")] long BorderRadius,
+    [property: JsonPropertyName("engineFloor")] EngineFloor EngineFloor,
+    [property: JsonPropertyName("sidebarWidth")] double SidebarWidth,
+    [property: JsonPropertyName("panelDetached")] bool PanelDetached,
+    [property: JsonPropertyName("panelWindow")] SidebarWindowBounds PanelWindow,
+    [property: JsonPropertyName("engineDefaults"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EngineSettings? EngineDefaults = null);
+
+/// <summary>A collection's run reached this task: show and select it (was onTaskStarted).</summary>
+public sealed record RunTaskStarted(
+    [property: JsonPropertyName("collectionId")] string CollectionId,
+    [property: JsonPropertyName("taskId")] string TaskId);
+
+/// <summary>The steps recorded at a gap, for the renderer to place and save (was onGapRecorded).</summary>
+/// <param name="Steps">Every step at every depth, each before its substeps, siblings in run order.</param>
+public sealed record GapRecorded(
+    [property: JsonPropertyName("taskId")] string TaskId,
+    [property: JsonPropertyName("parentStepId")] string? ParentStepId,
+    [property: JsonPropertyName("index")] long Index,
+    [property: JsonPropertyName("steps")] IReadOnlyList<TaskStep> Steps);
+
+/// <summary>The answer to automata.harvest.pick (was onHarvestPick).</summary>
+/// <param name="Selector">Left out when the value is the row itself.</param>
+/// <param name="Count">row: how many items match.</param>
+/// <param name="Href">field: the link's address; left out when it is no link.</param>
+/// <param name="Resolves">field: the rows that have it, of total.</param>
+public sealed record HarvestPicked(
+    [property: JsonPropertyName("ok")] bool Ok,
+    [property: JsonPropertyName("error"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null,
+    [property: JsonPropertyName("selector"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Selector = null,
+    [property: JsonPropertyName("count"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Count = null,
+    [property: JsonPropertyName("href"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Href = null,
+    [property: JsonPropertyName("resolves"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Resolves = null,
+    [property: JsonPropertyName("total"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Total = null);
+
 /// <summary>The wire name of each method.</summary>
 public static class AutomataMethodNames
 {
     public const string AppGreet = "app.greet";
+    public const string CollectionCreate = "automata.collection.create";
+    public const string CollectionRename = "automata.collection.rename";
+    public const string CollectionDuplicate = "automata.collection.duplicate";
+    public const string CollectionDelete = "automata.collection.delete";
+    public const string CollectionSaveSettings = "automata.collection.saveSettings";
+    public const string CollectionRun = "automata.collection.run";
+    public const string TaskCreate = "automata.task.create";
+    public const string TaskSave = "automata.task.save";
+    public const string TaskRename = "automata.task.rename";
+    public const string TaskMove = "automata.task.move";
+    public const string TaskDuplicate = "automata.task.duplicate";
+    public const string TaskDelete = "automata.task.delete";
+    public const string TaskRun = "automata.task.run";
+    public const string TaskFeature = "automata.task.feature";
+    public const string RunContinue = "automata.run.continue";
+    public const string RunCancel = "automata.run.cancel";
+    public const string AiRun = "automata.ai.run";
+    public const string AiCancel = "automata.ai.cancel";
+    public const string RecordingStart = "automata.recording.start";
+    public const string RecordingStartAtGap = "automata.recording.startAtGap";
+    public const string RecordingStop = "automata.recording.stop";
+    public const string HarvestPick = "automata.harvest.pick";
+    public const string HarvestCancelPick = "automata.harvest.cancelPick";
+    public const string FlowDraft = "automata.flow.draft";
+    public const string FlowCompile = "automata.flow.compile";
+    public const string FlowInsert = "automata.flow.insert";
+    public const string ScheduleSave = "automata.schedule.save";
+    public const string ScheduleDelete = "automata.schedule.delete";
+    public const string ScheduleRefresh = "automata.schedule.refresh";
+    public const string RunsRefresh = "automata.runs.refresh";
+    public const string RunsOpenLogs = "automata.runs.openLogs";
+    public const string DatasetsRefresh = "automata.datasets.refresh";
+    public const string DatasetsImport = "automata.datasets.import";
+    public const string DatasetsExport = "automata.datasets.export";
+    public const string ArchiveSuggestName = "automata.archive.suggestName";
+    public const string ArchiveExport = "automata.archive.export";
+    public const string ArchiveImport = "automata.archive.import";
+    public const string ArchiveExportWorkspace = "automata.archive.exportWorkspace";
+    public const string CollectionsRefresh = "automata.collections.refresh";
+    public const string DemosSurvey = "automata.demos.survey";
+    public const string DemosRegenerate = "automata.demos.regenerate";
+    public const string SettingsOpenVault = "automata.settings.openVault";
+    public const string SettingsOpenDataFolder = "automata.settings.openDataFolder";
+    public const string SettingsSaveLayout = "automata.settings.saveLayout";
+    public const string TargetAttach = "automata.target.attach";
+    public const string LogRead = "automata.log.read";
+    public const string LogWrite = "automata.log.write";
 }
 
 /// <summary>Each state path.</summary>
 public static class AutomataStatePaths
 {
     public const string AppStatus = "app.status";
+    public const string Collections = "automata.collections";
+    public const string Run = "automata.run";
+    public const string Recording = "automata.recording";
+    public const string Target = "automata.target";
+    public const string Flow = "automata.flow";
+    public const string Schedule = "automata.schedule";
+    public const string Runs = "automata.runs";
+    public const string Datasets = "automata.datasets";
+    public const string Demos = "automata.demos";
+    public const string Settings = "automata.settings";
 }
 
 /// <summary>Each event name, without the event. prefix (ElectronEvents.Publish takes it so).</summary>
 public static class AutomataEventNames
 {
+    public const string LogLines = "automata.log.lines";
+    public const string RunTaskStarted = "automata.run.taskStarted";
+    public const string RecordingGapRecorded = "automata.recording.gapRecorded";
+    public const string HarvestPicked = "automata.harvest.picked";
 }
