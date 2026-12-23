@@ -3,4 +3,5 @@
   <Project Path="Automata.Core/Automata.Core.csproj" />
   <Project Path="Automata.Runner/Automata.Runner.csproj" />
   <Project Path="Automata.Tests/Automata.Tests.csproj" />
+  <Project Path="src/Automata.UiHost/Automata.UiHost.csproj" />
 </Solution>

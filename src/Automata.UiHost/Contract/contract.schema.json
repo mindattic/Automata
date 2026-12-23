@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mindattic:contract:Automata",
+  "title": "Automata contract",
+  "methods": {
+    "app.greet": {
+      "description": "Greets the name and counts the greeting.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "state": {
+    "app.status": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "description": "ISO 8601 UTC time."
+        },
+        "greetings": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "startedAt",
+        "greetings"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "events": {}
+}
