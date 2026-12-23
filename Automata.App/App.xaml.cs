@@ -1,5 +1,7 @@
 using System.Windows;
+using Automata.Core.Automation;
 using Automata.Core.Extensions;
+using AutoWebNav.WebView2;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 #if MINDATTIC_CAPTURE
@@ -19,7 +21,7 @@ public partial class App : Application
     public static IServiceProvider Services { get; private set; } = null!;
 
     /// <summary>What the one-time legacy import did on this launch (Ran is false when nothing happened).</summary>
-    public static Automata.Core.Automation.Storage.LegacyImportReport? StartupImport { get; private set; }
+    private static Automata.Core.Automation.Storage.LegacyImportReport? startupImport;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -53,15 +55,24 @@ public partial class App : Application
             .ConfigureAppConfiguration((_, cfg) => cfg.AddMindAtticVaultFiles())
             .ConfigureServices((ctx, services) => services
                 .AddMindAtticVault(ctx.Configuration)
-                .AddAutomataCore())
+                .AddAutomataCore()
+                .AddSingleton<MainWindow>()
+                // Built when the controller is first resolved, after the startup import below.
+                .AddSingleton(sp =>
+                {
+                    var window = sp.GetRequiredService<MainWindow>();
+                    return new AutomationHost(
+                        window, new WpfFilePicker(), new WindowsShellActions(),
+                        () => window.TargetSurface, RecorderSession.TryParseEvent, startupImport);
+                }))
             .Build();
 
         Services = host.Services;
 
         // Bring the database to the current schema, and on its first launch import the old
         // Documents\Automata JSON files (left in place as a backup). The outcome is shown in the
-        // sidebar log once the panel is up — see AutomationController.
-        StartupImport = Services.MigrateAutomataDatabase();
+        // sidebar log once the panel is up — see AutomationHost.StartupImport.
+        startupImport = Services.MigrateAutomataDatabase();
 
         if (e.Args.Contains(MindAttic.Vault.Settings.Manifest.SettingsManifestCommand.Switch, StringComparer.OrdinalIgnoreCase))
         {
@@ -81,6 +92,9 @@ public partial class App : Application
         CaptureWpf.Init(this, e.Args);
 #endif
 
-        new MainWindow().Show();
+        var window = Services.GetRequiredService<MainWindow>();
+        window.Start(
+            Services.GetRequiredService<AutomationController>(), Services.GetRequiredService<AiRunService>());
+        window.Show();
     }
 }

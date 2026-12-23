@@ -504,8 +504,9 @@ public class LampSettingsTests
         Assert.That(AppFile(Path.Combine("wwwroot", "keysetup.js")), Does.Contain("post('openVault')"));
         Assert.That(AppFile(Path.Combine("wwwroot", "scoped-settings.js")), Does.Not.Contain("saveSettings"), "the global scope is edited in Vault only");
 
-        var controller = AppFile("AutomationController.cs");
-        Assert.That(controller, Does.Contain("case \"openVault\":").And.Contain("AutomataVaultSettings.OpenInVault("));
+        var controller = AppFile(Path.Combine("..", "Automata.Core", "Automation", "AutomationController.cs"));
+        Assert.That(controller, Does.Contain("case \"openVault\":").And.Contain("shell.OpenVault("));
+        Assert.That(AppFile("WindowsShellActions.cs"), Does.Contain("AutomataVaultSettings.OpenInVault("));
         Assert.That(controller, Does.Not.Contain("case \"saveSettings\":").And.Not.Contain("AppScopedCredentialStore"));
     }
 

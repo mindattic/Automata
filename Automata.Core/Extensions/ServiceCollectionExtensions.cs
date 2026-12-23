@@ -1,3 +1,4 @@
+using Automata.Core.Automation;
 using Automata.Core.Automation.Data;
 using Automata.Core.Automation.Demos;
 using Automata.Core.Automation.Execution;
@@ -137,6 +138,12 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<CollectionStore>(),
             sp.GetRequiredService<DatasetStore>(),
             sp.GetRequiredService<ILogger<WorkflowEngine>>()));
+
+        // The panel's controller and free-text AI run. Both need the AutomationHost an app with a
+        // panel registers; as factories they ask for it only when resolved, so an app without a
+        // panel can still call this method.
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<AutomationController>(sp));
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<AiRunService>(sp));
 
         return services;
     }

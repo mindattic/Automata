@@ -2,7 +2,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Automata.Core.Automation;
 using Automata.Core.Automation.Logging;
 using Automata.Core.Automation.Model;
 using Automata.Core.Automation.Demos;
@@ -15,12 +14,12 @@ using Automata.Core.Automation.Storage;
 using Automata.Core.Operator;
 using AutoWebNav;
 
-namespace Automata.App;
+namespace Automata.Core.Automation;
 
 /// <summary>
 /// Everything the sidebar's collection/task/step UI can ask for: store CRUD, recording,
-/// replay (run / dry run / validate), pause-continue, and zip/JSON import/export. Lives beside
-/// MainWindow so the window class stays a thin bridge.
+/// replay (run / dry run / validate), pause-continue, and zip/JSON import/export. Knows
+/// nothing about the app showing the panel: that app supplies an <see cref="AutomationHost"/>.
 /// </summary>
 public sealed class AutomationController
 {
@@ -52,6 +51,8 @@ public sealed class AutomationController
     private readonly IPanelSink panel;
     private readonly IFilePicker files;
     private readonly IShellActions shell;
+    private readonly Func<string, RecorderEvent?> parseRecorderEvent;
+    private readonly LegacyImportReport? startupImport;
 
     /// <summary>A step failed, or a run passed or failed. Raised as it happens.</summary>
     public event Action<RunMoment>? MomentReached;
@@ -93,10 +94,7 @@ public sealed class AutomationController
         IClock clock,
         FlowAuthoringService authoring,
         IReadOnlyList<IToolCallingLlm> providers,
-        Func<IBrowserSurface?> targetSurface,
-        IPanelSink panel,
-        IFilePicker files,
-        IShellActions shell)
+        AutomationHost host)
     {
         this.store = store;
         this.archive = archive;
@@ -110,10 +108,12 @@ public sealed class AutomationController
         this.clock = clock;
         this.authoring = authoring;
         this.providers = providers;
-        this.targetSurface = targetSurface;
-        this.panel = panel;
-        this.files = files;
-        this.shell = shell;
+        targetSurface = host.TargetSurface;
+        panel = host.Panel;
+        files = host.Files;
+        shell = host.Shell;
+        parseRecorderEvent = host.ParseRecorderEvent;
+        startupImport = host.StartupImport;
     }
 
     // ---- panel message dispatch ----------------------------------------------------------------
@@ -581,10 +581,7 @@ public sealed class AutomationController
         if (!recording) return;
         try
         {
-            // Shared with every AutoWebNav host app: the same wire-protocol parsing
-            // RecorderSession uses, reused here since Automata still routes the pick/recording
-            // split and its own Task/gap-insert state itself.
-            var evt = AutoWebNav.WebView2.RecorderSession.TryParseEvent(msg.ToJsonString());
+            var evt = parseRecorderEvent(msg.ToJsonString());
             if (evt == null) return;
             recorded.Add(evt);
             await PushRecordedPreviewAsync();
@@ -1164,7 +1161,7 @@ public sealed class AutomationController
 
         // The one-time move off the old JSON files happened at startup, before the panel could
         // show anything; this is the first moment it can be reported.
-        if (App.StartupImport is { Ran: true } imported)
+        if (startupImport is { Ran: true } imported)
         {
             await panel.Log(imported.Describe());
             foreach (var warning in imported.Warnings) await panel.Log($"⚠ {warning}");

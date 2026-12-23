@@ -6,7 +6,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Automata.Core.Automation;
-using Automata.Core.Operator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 using AutoWebNav;
@@ -21,8 +20,8 @@ namespace Automata.App;
 public partial class MainWindow : Window, IPanelSink
 {
     private IBrowserSurface? targetBrowser;
-    private CancellationTokenSource? runCts;
-    private readonly AutomationController controller;
+    private AutomationController controller = null!;
+    private AiRunService aiRun = null!;
     private readonly Automata.Core.Automation.Storage.AutomataSettingsStore settingsStore;
 
     /// <summary>Live Observation (AutoWebNav): a CDP port per pane, registered with this PID in
@@ -35,15 +34,6 @@ public partial class MainWindow : Window, IPanelSink
     /// Automata-session-&lt;timestamp&gt;.autowebnav-recording.json. Independent of the ● Record
     /// button, which still records a task to edit.</summary>
     private readonly SessionRecording sessionRecording = new("Automata");
-
-    /// <summary>Gates the target address bar's Back/Forward/Reload/typed-navigate/Home — both of
-    /// this window's own busy signal (the free-text AI loop, <see cref="runCts"/>) and the
-    /// controller's (recording or a replay run) block manual navigation, since nothing else
-    /// prevents a stray navigation from polluting a recording or racing an in-flight step.</summary>
-    private string? NavigationBlockReason =>
-        controller.IsBusy ? "Navigation is locked while recording or a run is active."
-        : runCts is not null ? "Navigation is locked while the AI loop is running."
-        : null;
 
     public MainWindow()
     {
@@ -63,24 +53,19 @@ public partial class MainWindow : Window, IPanelSink
         // browser yet is a plain reparent of an empty control, which is the cheapest moment there
         // is to do it. Toggling later moves a live one, which works but has more to go wrong.
         if (settingsStore.Load().PanelDetached) DetachPanel();
+    }
 
-        controller = new AutomationController(
-            App.Services.GetRequiredService<Automata.Core.Automation.Storage.CollectionStore>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Storage.ArchiveService>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Execution.WorkflowEngine>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Storage.AutomataSettingsStore>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Storage.DatasetStore>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Storage.RunStore>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Scheduling.ScheduleStore>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Execution.ParkedRunStore>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Demos.DemoSeeder>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Scheduling.IClock>(),
-            App.Services.GetRequiredService<Automata.Core.Automation.Flow.FlowAuthoringService>(),
-            App.Services.GetRequiredService<IReadOnlyList<IToolCallingLlm>>(),
-            () => targetBrowser,
-            this,
-            new WpfFilePicker(),
-            new WindowsShellActions());
+    /// <summary>The page in the target pane, or null until that pane is ready.</summary>
+    public IBrowserSurface? TargetSurface => targetBrowser;
+
+    /// <summary>
+    /// Connects the window to the controller and loads both panes. Apart from the constructor
+    /// because the controller pushes to this window, so the window has to exist first.
+    /// </summary>
+    public void Start(AutomationController controller, AiRunService aiRun)
+    {
+        this.controller = controller;
+        this.aiRun = aiRun;
 #if MINDATTIC_CAPTURE
         controller.MomentReached += RaiseCaptureHook;
 #endif
@@ -501,7 +486,7 @@ public partial class MainWindow : Window, IPanelSink
         await TargetBrowser.EnsureCoreWebView2Async(env);
 
         TargetAddressBar.Attach(TargetBrowser.CoreWebView2);
-        TargetAddressBar.NavigationGuard = _ => NavigationBlockReason;
+        TargetAddressBar.NavigationGuard = _ => aiRun.NavigationBlockReason;
         TargetAddressBar.NavigationBlocked += (_, e) => _ = Log($"⚠ {e.Reason}");
 
         // Any "open in new window" request (target="_blank", window.open(), etc.) redirects
@@ -586,16 +571,13 @@ public partial class MainWindow : Window, IPanelSink
                     break;
                 case "run":
                     var task = msg!["task"]!.GetValue<string>();
-                    _ = RunTaskAsync(task);
+                    _ = aiRun.RunTaskAsync(task);
                     break;
                 case "togglePanelDetached":
                     TogglePanelDetached();
                     break;
                 case "cancel":
-                    // Cancels whichever run is live: the AI free-text loop (runCts here) and/or
-                    // a task replay (the controller's own CTS) — the panel shares one Cancel.
-                    runCts?.Cancel();
-                    await controller.TryHandlePanelMessageAsync("cancelRun", msg!);
+                    await aiRun.CancelAsync();
                     break;
                 default:
                     if (action != null && msg != null)
@@ -608,63 +590,6 @@ public partial class MainWindow : Window, IPanelSink
             await Log($"⚠ Control panel message '{action}' failed: {ex.Message}");
         }
     }
-
-    private async Task RunTaskAsync(string task)
-    {
-        if (targetBrowser == null)
-        {
-            await Log("⚠ Target browser pane isn't ready yet — wait for it to finish loading and try again.");
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(task))
-        {
-            await Log("⚠ Nothing to run — type an instruction first.");
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        runCts = cts;
-        await RunState(true);
-
-        var operatorService = App.Services.GetRequiredService<BrowserOperatorService>();
-        var ctx = new BrowserOperatorContext { Browser = targetBrowser };
-
-        await Log($"Starting: {task}");
-        try
-        {
-            await foreach (var evt in operatorService.RunAsync(SystemPrompt, task, ctx, cancel: cts.Token))
-                await Log(FormatEvent(evt));
-        }
-        catch (OperationCanceledException)
-        {
-            await Log("Cancelled.");
-        }
-        catch (Exception ex)
-        {
-            await Log($"Unexpected failure — {ex.Message}");
-        }
-        finally
-        {
-            // Cleared, or NavigationBlockReason keeps reporting "the AI loop is running" — and
-            // the address bar stays locked — for the rest of the session after the first run.
-            if (ReferenceEquals(runCts, cts)) runCts = null;
-            cts.Dispose();
-        }
-
-        await Log("Run finished.");
-        await RunState(false);
-    }
-
-    private const string SystemPrompt = """
-        You are operating a live browser pane to accomplish a plain-English task. You have tools,
-        not raw DOM access — use get_page_status first to see where you are, then act with
-        click_button, set_field, type_into_field, select_form_option, check_checkbox, or
-        upload_file as the task requires. Call get_page_status again after any action that might
-        change or navigate the page, and wait for isProcessing to clear before trusting a form's
-        state. Use log_note for anything worth telling the user that isn't captured by another
-        tool's own result. When you're done, reply with a short final text summary of what
-        happened (and any data you were asked to extract).
-        """;
 
     /// <summary>
     /// A hung/orphaned WebView2 browser process can make ExecuteScriptAsync block forever with
@@ -693,7 +618,7 @@ public partial class MainWindow : Window, IPanelSink
         }
     }
 
-    // ---- IPanelSink: the controller's (and the AI loop's) way to the sidebar ----------------------
+    // ---- IPanelSink: the controller's and the AI run's way to the sidebar ----------------------
 
     public async Task Log(string line)
     {
@@ -713,16 +638,4 @@ public partial class MainWindow : Window, IPanelSink
         => ControlPanel.CoreWebView2 == null
             ? Task.CompletedTask
             : TryExecuteScriptAsync(ControlPanel.CoreWebView2, $"window.ssPanel.{handler}({json})");
-
-    private static string FormatEvent(OperatorEvent evt) => evt switch
-    {
-        OperatorEvent.AssistantText t => t.Text,
-        OperatorEvent.ToolStarted s => $"→ {s.Name}({Truncate(s.ArgsJson, 120)})",
-        OperatorEvent.ToolCompleted c => $"{(c.IsError ? "✗" : "✓")} {c.Name} → {Truncate(c.ResultJson, 160)}",
-        OperatorEvent.Error e => $"⚠ {e.Message}",
-        OperatorEvent.Info i => i.Message,
-        _ => evt.ToString() ?? "",
-    };
-
-    private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 }

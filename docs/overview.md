@@ -275,11 +275,11 @@ Exit codes: 0 success, 1 a run failed, 2 fault, 3 bad arguments.
 ## How it works
 
 ```text
-Automata.App     WPF host: two WebView2 panes, postMessage bridge, AutomationController
+Automata.App     WPF host: two WebView2 panes, postMessage bridge, file and shell dialogs
 Automata.Runner  headless CLI runner (automata-runner) over offscreen WebView2 lanes
 Automata.Core    engine: model, SQLite store (EF Core 10), zip/JSON export-import, one-time legacy
                  import, replay engine, recorder coalescer, Gherkin flow compiler, scheduling,
-                 LLM tool loop. WebView2-free.
+                 LLM tool loop; and the panel's AutomationController. WebView2-free.
 AutoWebNav       (NuGet, github.com/mindattic/AutoWebNav) the shared browser layer: IBrowserSurface,
                  fingerprint/resolver + page toolkit JS, BrowserActions, and AutoWebNav.WebView2's
                  WebView2BrowserSurface / DomFileInjector / OffscreenWebView2Factory. Shared with

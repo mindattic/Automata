@@ -8,9 +8,8 @@ namespace Automata.Core.Automation;
 
 /// <summary>
 /// The rules <c>AutomationController</c> applies before anything reaches the scheduler, the
-/// settings store, or a saved task's step tree. Pulled out of that WPF-hosted class — which has
-/// no tests of its own — so each rule can be exercised directly instead of only through the panel
-/// that calls it.
+/// settings store, or a saved task's step tree. Pulled out of that class so
+/// each rule can be exercised directly instead of only through the panel that calls it.
 /// </summary>
 public static class AutomationControllerRules
 {
