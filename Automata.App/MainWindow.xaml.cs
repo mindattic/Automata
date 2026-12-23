@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Automata.Core.Automation;
 using Automata.Core.Operator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
@@ -17,7 +18,7 @@ namespace Automata.App;
 /// Both panes are plain WebView2 + vanilla JS — proven pattern from Prose.KdpPublish (see that
 /// app's history for why BlazorWebView was abandoned in this exact hosting combination).
 /// </summary>
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IPanelSink
 {
     private IBrowserSurface? targetBrowser;
     private CancellationTokenSource? runCts;
@@ -78,10 +79,7 @@ public partial class MainWindow : Window
             App.Services.GetRequiredService<IReadOnlyList<IToolCallingLlm>>(),
             () => targetBrowser,
             () => TargetBrowser.CoreWebView2,
-            script => ControlPanel.CoreWebView2 == null
-                ? Task.CompletedTask
-                : TryExecuteScriptAsync(ControlPanel.CoreWebView2, script),
-            PostLogAsync);
+            this);
 
         // LAMP (AUT-T27): a save in MindAttic.Vault.Desktop (theme, border radius, provider, engine defaults)
         // reaches the window and the panel right away.
@@ -214,7 +212,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             RecoverToDocked();
-            _ = PostLogAsync($"⚠ The sidebar could not be moved — {ex.Message}");
+            _ = Log($"⚠ The sidebar could not be moved — {ex.Message}");
         }
 
         PersistDetachedState();
@@ -243,7 +241,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _ = PostLogAsync($"⚠ The sidebar moved, but where it lives could not be saved — {ex.Message}");
+            _ = Log($"⚠ The sidebar moved, but where it lives could not be saved — {ex.Message}");
         }
         _ = controller.PushSettingsAsync();
     }
@@ -490,7 +488,7 @@ public partial class MainWindow : Window
 
         TargetAddressBar.Attach(TargetBrowser.CoreWebView2);
         TargetAddressBar.NavigationGuard = _ => NavigationBlockReason;
-        TargetAddressBar.NavigationBlocked += (_, e) => _ = PostLogAsync($"⚠ {e.Reason}");
+        TargetAddressBar.NavigationBlocked += (_, e) => _ = Log($"⚠ {e.Reason}");
 
         // Any "open in new window" request (target="_blank", window.open(), etc.) redirects
         // back into this same pane instead of spawning an untracked standalone popup window
@@ -508,7 +506,7 @@ public partial class MainWindow : Window
         // fully unattended instead of depending on a human happening to notice and click it.
         TargetBrowser.CoreWebView2.ScriptDialogOpening += (_, args) =>
         {
-            _ = PostLogAsync($"⚠ page raised a {args.Kind} dialog: \"{args.Message}\" — auto-accepting.");
+            _ = Log($"⚠ page raised a {args.Kind} dialog: \"{args.Message}\" — auto-accepting.");
             args.Accept();
         };
 
@@ -570,7 +568,7 @@ public partial class MainWindow : Window
                 case "navigate":
                     var url = msg!["url"]!.GetValue<string>();
                     TargetBrowser.CoreWebView2.Navigate(url);
-                    await PostLogAsync($"Navigating to {url}");
+                    await Log($"Navigating to {url}");
                     break;
                 case "run":
                     var task = msg!["task"]!.GetValue<string>();
@@ -593,7 +591,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            await PostLogAsync($"⚠ Control panel message '{action}' failed: {ex.Message}");
+            await Log($"⚠ Control panel message '{action}' failed: {ex.Message}");
         }
     }
 
@@ -601,35 +599,35 @@ public partial class MainWindow : Window
     {
         if (targetBrowser == null)
         {
-            await PostLogAsync("⚠ Target browser pane isn't ready yet — wait for it to finish loading and try again.");
+            await Log("⚠ Target browser pane isn't ready yet — wait for it to finish loading and try again.");
             return;
         }
         if (string.IsNullOrWhiteSpace(task))
         {
-            await PostLogAsync("⚠ Nothing to run — type an instruction first.");
+            await Log("⚠ Nothing to run — type an instruction first.");
             return;
         }
 
         var cts = new CancellationTokenSource();
         runCts = cts;
-        await SetRunningAsync(true);
+        await RunState(true);
 
         var operatorService = App.Services.GetRequiredService<BrowserOperatorService>();
         var ctx = new BrowserOperatorContext { Browser = targetBrowser };
 
-        await PostLogAsync($"Starting: {task}");
+        await Log($"Starting: {task}");
         try
         {
             await foreach (var evt in operatorService.RunAsync(SystemPrompt, task, ctx, cancel: cts.Token))
-                await PostLogAsync(FormatEvent(evt));
+                await Log(FormatEvent(evt));
         }
         catch (OperationCanceledException)
         {
-            await PostLogAsync("Cancelled.");
+            await Log("Cancelled.");
         }
         catch (Exception ex)
         {
-            await PostLogAsync($"Unexpected failure — {ex.Message}");
+            await Log($"Unexpected failure — {ex.Message}");
         }
         finally
         {
@@ -639,8 +637,8 @@ public partial class MainWindow : Window
             cts.Dispose();
         }
 
-        await PostLogAsync("Run finished.");
-        await SetRunningAsync(false);
+        await Log("Run finished.");
+        await RunState(false);
     }
 
     private const string SystemPrompt = """
@@ -681,7 +679,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task PostLogAsync(string line)
+    // ---- IPanelSink: the controller's (and the AI loop's) way to the sidebar ----------------------
+
+    public async Task Log(string line)
     {
         var stamped = $"[{DateTime.Now:HH:mm:ss}] {line}";
         Console.WriteLine(stamped);
@@ -689,8 +689,16 @@ public partial class MainWindow : Window
         await TryExecuteScriptAsync(ControlPanel.CoreWebView2, $"window.ssPanel.onLog({jsArg})");
     }
 
-    private async Task SetRunningAsync(bool running)
-        => await TryExecuteScriptAsync(ControlPanel.CoreWebView2, $"window.ssPanel.onRunState({(running ? "true" : "false")})");
+    public Task RunState(bool running) => PostPanelAsync("onRunState", running ? "true" : "false");
+
+    public Task Result(string name, string json) => PostPanelAsync(name, json);
+
+    public Task Event(string name, string? json = null) => PostPanelAsync(name, json);
+
+    private Task PostPanelAsync(string handler, string? json)
+        => ControlPanel.CoreWebView2 == null
+            ? Task.CompletedTask
+            : TryExecuteScriptAsync(ControlPanel.CoreWebView2, $"window.ssPanel.{handler}({json})");
 
     private static string FormatEvent(OperatorEvent evt) => evt switch
     {

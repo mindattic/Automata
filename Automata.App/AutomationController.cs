@@ -58,8 +58,7 @@ public sealed class AutomationController
     private FlowDraft? pendingDraft;
     private readonly Func<IBrowserSurface?> targetSurface;
     private readonly Func<CoreWebView2?> targetCore;
-    private readonly Func<string, Task> execPanelScript;
-    private readonly Func<string, Task> logAsync;
+    private readonly IPanelSink panel;
 
     private bool recording;
     private readonly List<RecorderEvent> recorded = [];
@@ -100,8 +99,7 @@ public sealed class AutomationController
         IReadOnlyList<IToolCallingLlm> providers,
         Func<IBrowserSurface?> targetSurface,
         Func<CoreWebView2?> targetCore,
-        Func<string, Task> execPanelScript,
-        Func<string, Task> logAsync)
+        IPanelSink panel)
     {
         this.store = store;
         this.archive = archive;
@@ -117,8 +115,7 @@ public sealed class AutomationController
         this.providers = providers;
         this.targetSurface = targetSurface;
         this.targetCore = targetCore;
-        this.execPanelScript = execPanelScript;
-        this.logAsync = logAsync;
+        this.panel = panel;
     }
 
     // ---- panel message dispatch ----------------------------------------------------------------
@@ -155,7 +152,7 @@ public sealed class AutomationController
             case "regenerateDemos":
             {
                 var report = demos.Regenerate();
-                await logAsync(SummariseDemoRegeneration(report));
+                await panel.Log(SummariseDemoRegeneration(report));
                 await PushStateAsync();
                 await PushDemoSurveyAsync();
                 return true;
@@ -189,7 +186,7 @@ public sealed class AutomationController
                 var scoped = store.GetCollection(scopedId);
                 if (scoped == null)
                 {
-                    await logAsync($"⚠ Collection '{scopedId}' not found.");
+                    await panel.Log($"⚠ Collection '{scopedId}' not found.");
                     return true;
                 }
                 scoped.Settings = AutomationControllerRules.ParseOverride(msg["settings"]);
@@ -254,13 +251,13 @@ public sealed class AutomationController
 
             case "moveTask":
                 try { store.MoveTask(Str(msg, "taskId") ?? "", Str(msg, "toCollectionId") ?? ""); }
-                catch (InvalidOperationException ex) { await logAsync($"⚠ Move failed: {ex.Message}"); }
+                catch (InvalidOperationException ex) { await panel.Log($"⚠ Move failed: {ex.Message}"); }
                 await PushStateAsync();
                 return true;
 
             case "duplicateTask":
                 try { store.DuplicateTask(Str(msg, "id") ?? ""); }
-                catch (InvalidOperationException ex) { await logAsync($"⚠ Duplicate failed: {ex.Message}"); }
+                catch (InvalidOperationException ex) { await panel.Log($"⚠ Duplicate failed: {ex.Message}"); }
                 await PushStateAsync();
                 return true;
 
@@ -311,7 +308,7 @@ public sealed class AutomationController
                 var logs = RunLogWriter.DefaultRoot;
                 Directory.CreateDirectory(logs);
                 Process.Start(new ProcessStartInfo("explorer.exe", $"\"{logs}\"") { UseShellExecute = true });
-                await logAsync($"Opened {logs}");
+                await panel.Log($"Opened {logs}");
                 return true;
             }
 
@@ -329,7 +326,7 @@ public sealed class AutomationController
                 var doomed = schedule.Get(entryId);
                 if (doomed == null)
                 {
-                    await logAsync($"⚠ No schedule entry '{entryId}' to remove.");
+                    await panel.Log($"⚠ No schedule entry '{entryId}' to remove.");
                 }
                 else
                 {
@@ -340,9 +337,9 @@ public sealed class AutomationController
                         .Select(e => e.Name)
                         .ToList();
                     schedule.Remove(entryId);
-                    await logAsync($"Removed schedule '{doomed.Name}'.");
+                    await panel.Log($"Removed schedule '{doomed.Name}'.");
                     if (orphaned.Count > 0)
-                        await logAsync(
+                        await panel.Log(
                             $"⚠ {string.Join(", ", orphaned)} waited for it and will no longer be started by anything.");
                 }
                 await PushScheduleAsync();
@@ -370,7 +367,7 @@ public sealed class AutomationController
             // (AutomataSettingsStore.Watch -> PushSettingsAsync).
             case "openVault":
                 if (!AutomataVaultSettings.OpenInVault(Str(msg, "setting")))
-                    await logAsync($"⚠ MindAttic Vault isn't installed — edit {settingsStore.Vault.FilePath} instead.");
+                    await panel.Log($"⚠ MindAttic Vault isn't installed — edit {settingsStore.Vault.FilePath} instead.");
                 return true;
 
             case "continueRun":
@@ -410,7 +407,7 @@ public sealed class AutomationController
                 Directory.CreateDirectory(store.Database.DataDirectory);
                 var args = File.Exists(dbPath) ? $"/select,\"{dbPath}\"" : $"\"{store.Database.DataDirectory}\"";
                 Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
-                await logAsync($"Opened {store.Database.DataDirectory}");
+                await panel.Log($"Opened {store.Database.DataDirectory}");
                 return true;
             }
 
@@ -428,7 +425,7 @@ public sealed class AutomationController
         var core = targetCore();
         if (core == null)
         {
-            await logAsync("⚠ Target browser isn't ready yet — can't record.");
+            await panel.Log("⚠ Target browser isn't ready yet — can't record.");
             return;
         }
         await ArmRecordingCoreAsync(core, "● Recording — perform the actions to capture, then press Stop.", seedNavigate: true);
@@ -448,9 +445,9 @@ public sealed class AutomationController
             recorded.Add(new RecorderEvent { Kind = "navigate", Url = core.Source, Ts = NowMs() });
 
         await core.ExecuteScriptAsync("window.__automataRecorder && window.__automataRecorder.enable()");
-        await execPanelScript("window.ssPanel.onRecordingState(true)");
+        await panel.Event("onRecordingState", "true");
         await PushRecordedPreviewAsync();
-        await logAsync(note);
+        await panel.Log(note);
     }
 
     private async Task ArmRecordingForInsertAsync(string taskId, string? parentStepId, int index, bool runStillSuspended)
@@ -458,7 +455,7 @@ public sealed class AutomationController
         var core = targetCore();
         if (core == null)
         {
-            await logAsync("⚠ Target browser isn't ready yet — can't record.");
+            await panel.Log("⚠ Target browser isn't ready yet — can't record.");
             return;
         }
         await ArmRecordingCoreAsync(core, "● Recording at the insertion point — perform the action(s), then press Stop.", seedNavigate: false);
@@ -476,7 +473,7 @@ public sealed class AutomationController
             // End-of-tree/append: RunEngineAsync already returned (RunCompleted was its terminal
             // event), so nothing else is left to clear the guard/running state — do it here.
             runActive = false;
-            await execPanelScript("window.ssPanel.onRunState(false)");
+            await panel.RunState(false);
         }
         // Mid-tree: the caller (cancelRun) already cancelled replayCts, which unblocks the still-
         // suspended RunEngineAsync — its own tail finalizes runActive/running once it resumes.
@@ -485,7 +482,7 @@ public sealed class AutomationController
         if (core != null)
             await core.ExecuteScriptAsync("window.__automataRecorder && window.__automataRecorder.disable()");
         recorded.Clear();
-        await execPanelScript("window.ssPanel.onRecordingState(false)");
+        await panel.Event("onRecordingState", "false");
     }
 
     private async Task StopRecordingAsync(JsonNode msg)
@@ -502,7 +499,7 @@ public sealed class AutomationController
         {
             pendingGapInsert = null;
             if (steps.Count == 0)
-                await logAsync("Recording stopped — nothing was captured; nothing inserted.");
+                await panel.Log("Recording stopped — nothing was captured; nothing inserted.");
             else
                 await PushGapRecordedAsync(gap.TaskId, gap.ParentStepId, gap.Index, steps);
 
@@ -528,13 +525,13 @@ public sealed class AutomationController
             var appendTaskId = Str(msg, "taskId");
             if (steps.Count == 0)
             {
-                await logAsync("Recording stopped — nothing was captured.");
+                await panel.Log("Recording stopped — nothing was captured.");
             }
             else if (appendTaskId != null && store.GetTask(appendTaskId) is { } existing)
             {
                 existing.Steps.AddRange(steps);
                 store.SaveTask(existing);
-                await logAsync($"Recording stopped — {steps.Count} step(s) appended to '{existing.Name}'.");
+                await panel.Log($"Recording stopped — {steps.Count} step(s) appended to '{existing.Name}'.");
             }
             else
             {
@@ -546,18 +543,18 @@ public sealed class AutomationController
                     Steps = steps,
                 };
                 store.SaveTask(task);
-                await logAsync($"Recording stopped — saved '{task.Name}' with {steps.Count} step(s). Refine it in the editor.");
+                await panel.Log($"Recording stopped — saved '{task.Name}' with {steps.Count} step(s). Refine it in the editor.");
             }
         }
 
         recorded.Clear();
-        await execPanelScript("window.ssPanel.onRecordingState(false)");
+        await panel.Event("onRecordingState", "false");
         // A gap-recording session kept "running" true (see RunEngineAsync) so Cancel stayed
         // available throughout — reset it now that the session is actually over. Idempotent (and
         // a no-op) for an ordinary whole-task recording, which never touched running state. Skipped
         // for a still-suspended mid-tree gap recording — the run legitimately isn't over yet.
         if (runConcluded)
-            await execPanelScript("window.ssPanel.onRunState(false)");
+            await panel.RunState(false);
         await PushRecordedPreviewAsync();
         await PushStateAsync();
     }
@@ -579,7 +576,7 @@ public sealed class AutomationController
             // stands down.
             if (targetCore() is { } pane)
                 await TryEvalAsync(pane, "window.__automataRecorder && window.__automataRecorder.cancelPick()");
-            await execPanelScript($"window.ssPanel.onHarvestPick({msg.ToJsonString()})");
+            await panel.Result("onHarvestPick", msg.ToJsonString());
             return;
         }
 
@@ -596,7 +593,7 @@ public sealed class AutomationController
         }
         catch (Exception ex)
         {
-            await logAsync($"⚠ Recorder event dropped: {ex.Message}");
+            await panel.Log($"⚠ Recorder event dropped: {ex.Message}");
         }
     }
 
@@ -633,17 +630,17 @@ public sealed class AutomationController
         var collection = store.GetCollection(collectionId);
         if (collection == null)
         {
-            await logAsync($"⚠ Collection '{collectionId}' not found.");
+            await panel.Log($"⚠ Collection '{collectionId}' not found.");
             return;
         }
         if (runActive)
         {
-            await logAsync("⚠ A run is already in progress — wait for it to finish or cancel it first.");
+            await panel.Log("⚠ A run is already in progress — wait for it to finish or cancel it first.");
             return;
         }
         runActive = true;
         collectionCancelRequested = false;
-        await execPanelScript("window.ssPanel.onRunState(true)");
+        await panel.RunState(true);
 
         try
         {
@@ -657,27 +654,27 @@ public sealed class AutomationController
             foreach (var task in tasks)
             {
                 if (collectionCancelRequested) break;
-                await execPanelScript($"window.ssPanel.onTaskStarted({JsonSerializer.Serialize(new { taskId = task.Id, collectionId }, AutomataJson.Options)})");
+                await panel.Event("onTaskStarted", JsonSerializer.Serialize(new { taskId = task.Id, collectionId }, AutomataJson.Options));
                 if (await RunEngineAsync(task.Id, allowRepair, gap: null, ownsLifecycle: false, carried: carried))
                 {
                     passed++;
                 }
                 else if (!policy.ContinueOnTaskError)
                 {
-                    await logAsync($"⏹ Stopping '{collection.Name}' after '{task.Name}' failed — continue-on-task-error is off for this collection.");
+                    await panel.Log($"⏹ Stopping '{collection.Name}' after '{task.Name}' failed — continue-on-task-error is off for this collection.");
                     break;
                 }
             }
 
             var collectionSummary = $"{passed}/{tasks.Count} task(s) passed.";
-            await logAsync($"▶ Collection '{collection.Name}': {collectionSummary}");
+            await panel.Log($"▶ Collection '{collection.Name}': {collectionSummary}");
             runs.CompleteRun(currentRun.RunId, passed == tasks.Count, collectionSummary);
         }
         catch (Exception ex)
         {
             // Fire-and-forget caller: without this the failure vanished and runActive stayed true,
             // refusing every later run until the app was restarted.
-            await logAsync($"⚠ Collection '{collection.Name}' stopped unexpectedly — {ex.Message}");
+            await panel.Log($"⚠ Collection '{collection.Name}' stopped unexpectedly — {ex.Message}");
             if (currentRun != null) runs.CompleteRun(currentRun.RunId, false, $"Stopped unexpectedly: {ex.Message}");
         }
         finally
@@ -685,7 +682,7 @@ public sealed class AutomationController
             currentRun = null;
             runActive = false;
         }
-        await execPanelScript("window.ssPanel.onRunState(false)");
+        await panel.RunState(false);
         await PushRunsAsync();
     }
 
@@ -713,18 +710,18 @@ public sealed class AutomationController
         var surface = targetSurface();
         if (surface == null)
         {
-            await logAsync("⚠ Target browser isn't ready yet.");
+            await panel.Log("⚠ Target browser isn't ready yet.");
             return false;
         }
         var task = store.GetTask(taskId);
         if (task == null)
         {
-            await logAsync($"⚠ Task '{taskId}' not found.");
+            await panel.Log($"⚠ Task '{taskId}' not found.");
             return false;
         }
         if (ownsLifecycle && runActive)
         {
-            await logAsync("⚠ A run is already in progress — wait for it to finish or cancel it first.");
+            await panel.Log("⚠ A run is already in progress — wait for it to finish or cancel it first.");
             return false;
         }
         if (ownsLifecycle) runActive = true;
@@ -772,9 +769,9 @@ public sealed class AutomationController
         var healed = false;
         var success = false;
 
-        if (ownsLifecycle) await execPanelScript("window.ssPanel.onRunState(true)");
-        await logAsync($"▶ Run '{task.Name}' — log: {runLog.FilePath}");
-        foreach (var note in inputNotes) await logAsync($"  {note}");
+        if (ownsLifecycle) await panel.RunState(true);
+        await panel.Log($"▶ Run '{task.Name}' — log: {runLog.FilePath}");
+        foreach (var note in inputNotes) await panel.Log($"  {note}");
         try
         {
             await foreach (var evt in engine.RunAsync(task, options, surface, replayCts.Token))
@@ -782,7 +779,7 @@ public sealed class AutomationController
                 var line = FormatStepEvent(evt);
                 runLog.WriteLine(line);
                 runs.AppendEvent(run.RunId, task.Id, new { kind = evt.GetType().Name, detail = line });
-                await logAsync(line);
+                await panel.Log(line);
                 switch (evt)
                 {
                     case StepEvent.StepStarted s:
@@ -802,7 +799,7 @@ public sealed class AutomationController
                         break;
                     case StepEvent.StepPaused p:
                         await PushStepStatusAsync(p.StepId, "paused", null);
-                        await execPanelScript($"window.ssPanel.onPaused({JsonSerializer.Serialize(p.StepId)})");
+                        await panel.Event("onPaused", JsonSerializer.Serialize(p.StepId));
                         if (gap is { PauseBeforeStepId: not null } g && p.StepId == g.PauseBeforeStepId)
                             await ArmRecordingForInsertAsync(task.Id, g.ParentStepId, g.Index, runStillSuspended: true);
                         break;
@@ -823,12 +820,12 @@ public sealed class AutomationController
         catch (OperationCanceledException)
         {
             runLog.WriteLine("Cancelled.");
-            await logAsync("Run cancelled.");
+            await panel.Log("Run cancelled.");
         }
         catch (Exception ex)
         {
             runLog.WriteLine($"Unexpected failure — {ex.Message}");
-            await logAsync($"⚠ Unexpected failure — {ex.Message}");
+            await panel.Log($"⚠ Unexpected failure — {ex.Message}");
         }
 
         // Guarded like the self-heal save below: a store failure here used to escape past the
@@ -844,7 +841,7 @@ public sealed class AutomationController
         }
         catch (Exception ex)
         {
-            await logAsync($"⚠ The run's record could not be saved: {ex.Message}");
+            await panel.Log($"⚠ The run's record could not be saved: {ex.Message}");
         }
 
         if (healed)
@@ -858,20 +855,20 @@ public sealed class AutomationController
             {
                 var saved = store.SaveHealedTargets(task, targetsBefore);
                 if (saved.TaskGone)
-                    await logAsync("Self-healed fingerprints not saved — the task was deleted during the run.");
+                    await panel.Log("Self-healed fingerprints not saved — the task was deleted during the run.");
                 else
                 {
                     if (saved.Applied > 0)
-                        await logAsync($"Self-healed fingerprints saved back into the task ({saved.Applied} step(s)).");
+                        await panel.Log($"Self-healed fingerprints saved back into the task ({saved.Applied} step(s)).");
                     if (saved.Skipped > 0)
-                        await logAsync($"⚠ {saved.Skipped} self-healed fingerprint(s) not saved — those steps were edited or removed during the run.");
+                        await panel.Log($"⚠ {saved.Skipped} self-healed fingerprint(s) not saved — those steps were edited or removed during the run.");
                     if (saved.Applied > 0 && store.GetTask(task.Id) is { } current)
                         await PushTaskAsync(current);
                 }
             }
             catch (Exception ex)
             {
-                await logAsync($"⚠ Self-healed fingerprints could not be saved: {ex.Message}");
+                await panel.Log($"⚠ Self-healed fingerprints could not be saved: {ex.Message}");
             }
         }
 
@@ -886,7 +883,7 @@ public sealed class AutomationController
         if (ownsLifecycle && !recording)
         {
             runActive = false;
-            await execPanelScript("window.ssPanel.onRunState(false)");
+            await panel.RunState(false);
         }
 
         // A record-at-gap attempt that never reached its pause point (an earlier step failed, or
@@ -894,7 +891,7 @@ public sealed class AutomationController
         // "gap-active" insertion-zone highlight (set optimistically when the attempt started)
         // gets cleared instead of sticking forever.
         if (gap != null && !recording)
-            await execPanelScript("window.ssPanel.onRecordingState(false)");
+            await panel.Event("onRecordingState", "false");
 
         return success;
     }
@@ -942,7 +939,7 @@ public sealed class AutomationController
             taskId != null ? store.GetTask(taskId)?.Name : null;
         if (display == null)
         {
-            await logAsync("⚠ Nothing selected to export.");
+            await panel.Log("⚠ Nothing selected to export.");
             return;
         }
 
@@ -971,7 +968,7 @@ public sealed class AutomationController
                 var written = collectionId != null
                     ? archive.ExportCollectionJson(collectionId, chosen)
                     : archive.ExportTaskJson(taskId!, chosen);
-                await logAsync($"Exported '{display}' to {written}");
+                await panel.Log($"Exported '{display}' to {written}");
                 return;
             }
 
@@ -979,23 +976,23 @@ public sealed class AutomationController
             {
                 if (taskId == null)
                 {
-                    await logAsync("⚠ Recorder JSON holds one flow — select a task, not a collection.");
+                    await panel.Log("⚠ Recorder JSON holds one flow — select a task, not a collection.");
                     return;
                 }
                 var task = store.GetTask(taskId)!;
                 await ChosenFile.WriteTextAsync(chosen, RecorderFlowIO.Export(task));
-                await logAsync($"Exported '{display}' as a Recorder flow to {chosen}");
+                await panel.Log($"Exported '{display}' as a Recorder flow to {chosen}");
                 return;
             }
 
             var zip = collectionId != null
                 ? archive.ExportCollection(collectionId, chosen)
                 : archive.ExportTask(taskId!, chosen);
-            await logAsync($"Exported '{display}' to {zip}");
+            await panel.Log($"Exported '{display}' to {zip}");
         }
         catch (Exception ex)
         {
-            await logAsync($"⚠ Export failed: {ex.Message}");
+            await panel.Log($"⚠ Export failed: {ex.Message}");
         }
     }
 
@@ -1027,11 +1024,11 @@ public sealed class AutomationController
         try
         {
             var written = archive.ExportWorkspaceJson(chosen);
-            await logAsync($"Exported the whole workspace to {written}");
+            await panel.Log($"Exported the whole workspace to {written}");
         }
         catch (Exception ex)
         {
-            await logAsync($"⚠ Export failed: {ex.Message}");
+            await panel.Log($"⚠ Export failed: {ex.Message}");
         }
     }
 
@@ -1070,15 +1067,15 @@ public sealed class AutomationController
         }
         catch (Exception ex)
         {
-            await logAsync($"⚠ Import failed: {ex.Message}");
+            await panel.Log($"⚠ Import failed: {ex.Message}");
         }
     }
 
     private async Task ReportImportAsync(ImportResult result)
     {
         foreach (var warning in result.Warnings)
-            await logAsync($"⚠ {warning}");
-        await logAsync($"Imported {result.Describe()}.");
+            await panel.Log($"⚠ {warning}");
+        await panel.Log($"Imported {result.Describe()}.");
         await PushStateAsync();
         await PushDatasetsAsync();
         await PushScheduleAsync();
@@ -1108,11 +1105,11 @@ public sealed class AutomationController
             {
                 var replacing = datasets.Exists(Path.GetFileName(file));
                 var name = datasets.ImportFile(file);
-                await logAsync($"{(replacing ? "Replaced" : "Imported")} dataset '{name}' ({datasets.Count(name)} rows) from {file}");
+                await panel.Log($"{(replacing ? "Replaced" : "Imported")} dataset '{name}' ({datasets.Count(name)} rows) from {file}");
             }
             catch (Exception ex)
             {
-                await logAsync($"⚠ Could not import {file}: {ex.Message}");
+                await panel.Log($"⚠ Could not import {file}: {ex.Message}");
             }
         }
         await PushDatasetsAsync();
@@ -1122,7 +1119,7 @@ public sealed class AutomationController
     {
         if (!datasets.Exists(name))
         {
-            await logAsync($"⚠ No dataset '{name}' to export.");
+            await panel.Log($"⚠ No dataset '{name}' to export.");
             return;
         }
 
@@ -1141,11 +1138,11 @@ public sealed class AutomationController
         try
         {
             datasets.ExportFile(name, chosen);
-            await logAsync($"Exported dataset '{name}' to {chosen}");
+            await panel.Log($"Exported dataset '{name}' to {chosen}");
         }
         catch (Exception ex)
         {
-            await logAsync($"⚠ Export failed: {ex.Message}");
+            await panel.Log($"⚠ Export failed: {ex.Message}");
         }
     }
 
@@ -1171,19 +1168,19 @@ public sealed class AutomationController
         // show anything; this is the first moment it can be reported.
         if (App.StartupImport is { Ran: true } imported)
         {
-            await logAsync(imported.Describe());
-            foreach (var warning in imported.Warnings) await logAsync($"⚠ {warning}");
+            await panel.Log(imported.Describe());
+            foreach (var warning in imported.Warnings) await panel.Log($"⚠ {warning}");
         }
 
         try
         {
             var report = demos.SeedMissing();
             if (report.Added.Count > 0)
-                await logAsync($"Added example task(s): {string.Join(", ", report.Added)}");
+                await panel.Log($"Added example task(s): {string.Join(", ", report.Added)}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await logAsync($"⚠ Could not write the examples to {demos.RootPath}: {ex.Message}");
+            await panel.Log($"⚠ Could not write the examples to {demos.RootPath}: {ex.Message}");
         }
     }
 
@@ -1202,7 +1199,7 @@ public sealed class AutomationController
         var surface = targetCore();
         if (surface == null)
         {
-            await logAsync("⚠ The browser pane isn't ready yet — wait for it to load, then try again.");
+            await panel.Log("⚠ The browser pane isn't ready yet — wait for it to load, then try again.");
             return;
         }
 
@@ -1210,7 +1207,7 @@ public sealed class AutomationController
         var wanted = mode == "field" ? "field" : "row";
         await TryEvalAsync(surface,
             $"window.__automataRecorder && window.__automataRecorder.pick(\"{wanted}\", {arg})");
-        await logAsync(wanted == "row"
+        await panel.Log(wanted == "row"
             ? "Click one item in the page — the whole list like it becomes the harvest."
             : "Click the value inside that item you want as a column.");
     }
@@ -1235,7 +1232,7 @@ public sealed class AutomationController
                 taskId = s.TaskId,
             }),
         }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onDemoSurvey({json})");
+        return panel.Result("onDemoSurvey", json);
     }
 
     private static string SummariseDemoRegeneration(DemoSeedReport report)
@@ -1275,7 +1272,7 @@ public sealed class AutomationController
             .FirstOrDefault(c => c.Name == DemoTasks.CollectionName)?.Id;
         var json = JsonSerializer.Serialize(
             new { collections = tree, demoCollectionId }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onState({json})");
+        return panel.Result("onState", json);
     }
 
     /// <summary>
@@ -1302,14 +1299,14 @@ public sealed class AutomationController
     {
         var json = JsonSerializer.Serialize(
             new { collectionId = task.CollectionId, task }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onTaskChanged({json})");
+        return panel.Result("onTaskChanged", json);
     }
 
     private Task PushRecordedPreviewAsync()
     {
         var steps = RecordingBuilder.Build(recorded).Select(AutomationControllerRules.ToAutomataStep).ToList();
         var json = JsonSerializer.Serialize(steps, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onRecordedSteps({json})");
+        return panel.Result("onRecordedSteps", json);
     }
 
     /// <summary>Delivers the step(s) captured by a record-at-gap session to the panel, which
@@ -1317,7 +1314,7 @@ public sealed class AutomationController
     private Task PushGapRecordedAsync(string taskId, string? parentStepId, int index, List<Step> steps)
     {
         var json = JsonSerializer.Serialize(new { taskId, parentStepId, index, steps }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onGapRecorded({json})");
+        return panel.Result("onGapRecorded", json);
     }
 
     /// <summary>Settings for the panel. Keys never cross the bridge; <c>anyConfigured</c> says only whether any
@@ -1346,7 +1343,7 @@ public sealed class AutomationController
             engineFloor = EngineSettingsResolver.Floor(),
             anyConfigured,
         }, AutomataJson.Options);
-        await execPanelScript($"window.ssPanel.onSettings({json})");
+        await panel.Result("onSettings", json);
     }
 
     /// <summary>
@@ -1357,17 +1354,17 @@ public sealed class AutomationController
     {
         var json = await File.ReadAllTextAsync(path);
         var result = RecorderFlowIO.Import(json, Path.GetFileNameWithoutExtension(path));
-        foreach (var warning in result.Warnings) await logAsync($"⚠ {warning}");
+        foreach (var warning in result.Warnings) await panel.Log($"⚠ {warning}");
 
         if (result.Task.Steps.Count == 0)
         {
-            await logAsync("⚠ Nothing importable in that recording.");
+            await panel.Log("⚠ Nothing importable in that recording.");
             return;
         }
 
         result.Task.CollectionId = store.EnsureCollectionNamed("Imported").Id;
         store.SaveTask(result.Task);
-        await logAsync($"Imported '{result.Task.Name}' with {result.Task.Steps.Count} step(s) from a Recorder flow.");
+        await panel.Log($"Imported '{result.Task.Name}' with {result.Task.Steps.Count} step(s) from a Recorder flow.");
         await PushStateAsync();
     }
 
@@ -1382,11 +1379,11 @@ public sealed class AutomationController
     {
         if (string.IsNullOrWhiteSpace(description))
         {
-            await logAsync("⚠ Describe what the task should do first.");
+            await panel.Log("⚠ Describe what the task should do first.");
             return;
         }
 
-        await logAsync("✎ Drafting steps…");
+        await panel.Log("✎ Drafting steps…");
         try
         {
             var context = new FlowAuthoringContext
@@ -1396,7 +1393,7 @@ public sealed class AutomationController
                 CurrentUrl = targetCore()?.Source,
             };
             pendingDraft = await authoring.DraftAsync(description, context);
-            await logAsync(pendingDraft.Result.HasErrors
+            await panel.Log(pendingDraft.Result.HasErrors
                 ? $"⚠ {pendingDraft.Provider} wrote a feature that does not compile after {pendingDraft.Attempts} attempt(s)."
                 : $"✓ {pendingDraft.Provider} drafted {pendingDraft.Result.Tasks.Count} task(s) in {pendingDraft.Attempts} attempt(s).");
             await PushFlowDraftAsync();
@@ -1404,8 +1401,8 @@ public sealed class AutomationController
         catch (Exception ex)
         {
             pendingDraft = null;
-            await logAsync($"⚠ Drafting failed: {ex.Message}");
-            await execPanelScript("window.ssPanel.onDraftFailed()");
+            await panel.Log($"⚠ Drafting failed: {ex.Message}");
+            await panel.Event("onDraftFailed");
         }
     }
 
@@ -1418,7 +1415,7 @@ public sealed class AutomationController
     {
         var result = GherkinFlowCompiler.Compile(featureText);
         pendingDraft = new FlowDraft(featureText, result, 0, "your edit");
-        await logAsync(result.HasErrors
+        await panel.Log(result.HasErrors
             ? "⚠ The edited feature does not compile."
             : $"✓ The edited feature compiles to {result.Tasks.Count} task(s).");
         await PushFlowDraftAsync();
@@ -1430,7 +1427,7 @@ public sealed class AutomationController
     {
         if (pendingDraft?.Result.Collection == null)
         {
-            await logAsync("⚠ Nothing to insert — draft something first.");
+            await panel.Log("⚠ Nothing to insert — draft something first.");
             return;
         }
 
@@ -1444,7 +1441,7 @@ public sealed class AutomationController
         foreach (var dataset in result.Datasets)
             datasets.Write(dataset.Name, dataset.Rows, append: false);
 
-        await logAsync($"✓ Added '{result.Collection.Name}' with {result.Tasks.Count} task(s)" +
+        await panel.Log($"✓ Added '{result.Collection.Name}' with {result.Tasks.Count} task(s)" +
             (result.Datasets.Count > 0 ? $" and {result.Datasets.Count} dataset(s)." : "."));
         pendingDraft = null;
         await PushStateAsync();
@@ -1458,7 +1455,7 @@ public sealed class AutomationController
         var collection = task == null ? null : store.GetCollection(task.CollectionId);
         if (task == null || collection == null)
         {
-            await logAsync($"⚠ Task '{taskId}' not found.");
+            await panel.Log($"⚠ Task '{taskId}' not found.");
             return;
         }
 
@@ -1470,7 +1467,7 @@ public sealed class AutomationController
             isLossy = written.IsLossy,
             reasons = written.Reasons,
         }, AutomataJson.Options);
-        await execPanelScript($"window.ssPanel.onFeatureView({json})");
+        await panel.Result("onFeatureView", json);
     }
 
     private Task PushFlowDraftAsync()
@@ -1498,7 +1495,7 @@ public sealed class AutomationController
             }),
             datasets = draft.Result.Datasets.Select(d => new { name = d.Name, rows = d.Rows.Count }),
         }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onFlowDraft({json})");
+        return panel.Result("onFlowDraft", json);
     }
 
     /// <summary>Flattens a compiled step tree into indented labels, so the preview shows the shape
@@ -1535,7 +1532,7 @@ public sealed class AutomationController
         }
         catch (JsonException ex)
         {
-            await logAsync($"⚠ Schedule entry could not be read: {ex.Message}");
+            await panel.Log($"⚠ Schedule entry could not be read: {ex.Message}");
             await PushScheduleAsync("That schedule could not be read.");
             return;
         }
@@ -1555,7 +1552,7 @@ public sealed class AutomationController
         if (AutomationControllerRules.ValidateScheduleEntry(
                 entry, existing, schedule.Load(), clock, e => ScheduleTargetName(e) != null) is { } problem)
         {
-            await logAsync($"⚠ {problem}");
+            await panel.Log($"⚠ {problem}");
             await PushScheduleAsync(problem);
             return;
         }
@@ -1576,7 +1573,7 @@ public sealed class AutomationController
 
         schedule.Upsert(entry);
         var verdict = TriggerEvaluator.Evaluate(entry, clock);
-        await logAsync($"Scheduled '{entry.Name}' — {verdict.Reason}.");
+        await panel.Log($"Scheduled '{entry.Name}' — {verdict.Reason}.");
         await PushScheduleAsync();
     }
 
@@ -1630,7 +1627,7 @@ public sealed class AutomationController
                 .Select(z => new { id = z.Id, label = z.DisplayName }),
             localTimeZoneId = TimeZoneInfo.Local.Id,
         }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onSchedule({json})");
+        return panel.Result("onSchedule", json);
     }
 
     /// <summary>
@@ -1667,7 +1664,7 @@ public sealed class AutomationController
                 : null,
         });
         var json = JsonSerializer.Serialize(new { runs = recent }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onRuns({json})");
+        return panel.Result("onRuns", json);
     }
 
     /// <summary>
@@ -1683,13 +1680,13 @@ public sealed class AutomationController
             rows = datasets.Count(name),
         });
         var json = JsonSerializer.Serialize(new { datasets = listed }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onDatasets({json})");
+        return panel.Result("onDatasets", json);
     }
 
     private Task PushStepStatusAsync(string stepId, string status, string? message)
     {
         var json = JsonSerializer.Serialize(new { stepId, status, message }, AutomataJson.Options);
-        return execPanelScript($"window.ssPanel.onStepEvent({json})");
+        return panel.Event("onStepEvent", json);
     }
 
     private static string? Str(JsonNode msg, string key) => msg[key]?.GetValue<string>();
