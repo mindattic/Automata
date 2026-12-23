@@ -202,3 +202,51 @@ Docs and tag that describe 3.0 as it ships; this is the polish-and-release step.
 |---|---|---|
 | 2026-11-30 | Specification written from overview, BIBLE, NEXT_STEPS.md, the code and the ticket history; built work filed as AUT-T65..T94; the deploy cleanup seated under AUT-T95 | MAT-T390 |
 | 2026-11-30 | MAT-T462 single-source pass: 4 renamed, 0 buckets dissolved (3.0 documentation is the milestone's polish-and-release), 2 requires added, 1 platform link (Scheduler owns the tick); place in the ecosystem and platform owners named | MAT-T467 |
+| 2026-12-23 | Electron app added as §9: epic AUT-T102 with its features and stories; the WPF sections are unchanged | AUT-T106 |
+
+## 9. Electron app
+### Automata Electron app — AUT-T102 — approved, not on a milestone
+Automata gets an Electron app, `Automata.Electron.exe`, on the MindAttic Electron kit over a headless .NET
+`Automata.UiHost`, at parity with the WPF app (MAT-T587, MAT-T732). The WPF app is kept only until the owner signs off
+parity, and is then deleted; until then the sections above describe it. The port follows
+`MindAttic.Agency/docs/ELECTRON-STANDARD.md`.
+
+- The target site runs in an embedded Electron `WebContentsView` with a persistent session beside the React panel, not
+  in the renderer. The .NET engine drives it over the Chrome DevTools Protocol, which needs a CDP `IBrowserSurface` from
+  Auto.WebNav.
+- Outside this epic: `Automata.Runner` (unchanged) and the MindAttic.Media.Capture dev hooks (Debug-only in WPF).
+
+#### Headless automation model and UiHost — AUT-T103
+One controller drives both the WPF panel and the Electron panel. Acceptance: `AutomationController` runs without WPF or
+WebView2 in Core, and `Automata.UiHost` serves every panel action over the Bridge under the same names and payloads.
+
+- **The Electron app on paper** (story) — AUT-T104
+  Acceptance: this section lists every feature and story of the epic, and the WPF sections are unchanged.
+- **Panel controller is UI-neutral** (story) — AUT-T107
+  Acceptance: `Automata.Core` holds the controller, which pushes log lines, run state, recording state and panel results
+  through an `IPanelSink`; `Automata.App` adapts that sink to its panel WebView2 and behaves as before.
+
+#### Callers and contract — AUT-T110
+Acceptance: every caller of the WPF app is listed in `docs/ELECTRON-PORT.md` as kept, repointed or shimmed, and
+`src/Automata.Electron/contract.ts` with its generated C# declares every method and state path the WPF UI uses.
+- **AUT-T111 Caller inventory** (task)
+- **AUT-T112 Scaffold Electron app and UiHost** (task)
+- **AUT-T113 Contract** (task)
+
+#### Screens — AUT-T114
+Acceptance: every view of the WPF app renders in `Automata.Electron` from kit controls only, with the old
+AutomationIds kept as DOM ids.
+
+#### Desktop integration — AUT-T115
+Acceptance: `Automata.Electron.exe` takes the WPF app's command line and deep links, has a tray and shortcuts where the
+WPF app had them, serves media roots, and `--tour` shows a safe demo state.
+
+#### Release — AUT-T116
+Acceptance: `.agent/publish.json` is kind `electron` with the WPF project kept beside it, the `run.ps1` override names
+`Automata.Electron.exe`, a TourGroup entry and the shortcut point to it, and every caller is repointed as
+`docs/ELECTRON-PORT.md` lists.
+
+#### Parity and retire — AUT-T117
+Acceptance: a Playwright spec per WPF view and an owner sign-off note prove parity; then `Automata.App`, its tests, its
+MindAttic.Components.Wpf reference and `App.xaml` are deleted in one task, and the side-by-side entry is removed from
+`.agent/publish.json`.
