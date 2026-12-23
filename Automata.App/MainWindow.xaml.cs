@@ -78,8 +78,12 @@ public partial class MainWindow : Window, IPanelSink
             App.Services.GetRequiredService<Automata.Core.Automation.Flow.FlowAuthoringService>(),
             App.Services.GetRequiredService<IReadOnlyList<IToolCallingLlm>>(),
             () => targetBrowser,
-            () => TargetBrowser.CoreWebView2,
-            this);
+            this,
+            new WpfFilePicker(),
+            new WindowsShellActions());
+#if MINDATTIC_CAPTURE
+        controller.MomentReached += RaiseCaptureHook;
+#endif
 
         // LAMP (AUT-T27): a save in MindAttic.Vault.Desktop (theme, border radius, provider, engine defaults)
         // reaches the window and the panel right away.
@@ -101,6 +105,16 @@ public partial class MainWindow : Window, IPanelSink
         _ = InitializeControlPanelAsync();
         _ = InitializeTargetBrowserAsync();
     }
+
+#if MINDATTIC_CAPTURE
+    /// <summary>Hands a run's moments to the capture hooks that capture.json configures.</summary>
+    private static void RaiseCaptureHook(RunMoment moment)
+    {
+        var data = new MindAttic.Media.Capture.CaptureData();
+        foreach (var (key, value) in moment.Data) data[key] = value;
+        MindAttic.Media.Capture.Capture.Raise(moment.Name, data);
+    }
+#endif
 
     /// <summary>
     /// Restores the saved sidebar width, clamped to the column's own Min/Max so a hand-edited

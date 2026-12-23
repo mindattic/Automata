@@ -1,8 +1,3 @@
-using System.Diagnostics;
-#if MINDATTIC_CAPTURE
-using CaptureHooks = MindAttic.Media.Capture.Capture;
-using CaptureData = MindAttic.Media.Capture.CaptureData;
-#endif
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -18,10 +13,7 @@ using Automata.Core.Automation.Scheduling;
 using Automata.Core.Automation.Settings;
 using Automata.Core.Automation.Storage;
 using Automata.Core.Operator;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Win32;
 using AutoWebNav;
-using AutoWebNav.WebView2;
 
 namespace Automata.App;
 
@@ -57,8 +49,12 @@ public sealed class AutomationController
     /// </summary>
     private FlowDraft? pendingDraft;
     private readonly Func<IBrowserSurface?> targetSurface;
-    private readonly Func<CoreWebView2?> targetCore;
     private readonly IPanelSink panel;
+    private readonly IFilePicker files;
+    private readonly IShellActions shell;
+
+    /// <summary>A step failed, or a run passed or failed. Raised as it happens.</summary>
+    public event Action<RunMoment>? MomentReached;
 
     private bool recording;
     private readonly List<RecorderEvent> recorded = [];
@@ -98,8 +94,9 @@ public sealed class AutomationController
         FlowAuthoringService authoring,
         IReadOnlyList<IToolCallingLlm> providers,
         Func<IBrowserSurface?> targetSurface,
-        Func<CoreWebView2?> targetCore,
-        IPanelSink panel)
+        IPanelSink panel,
+        IFilePicker files,
+        IShellActions shell)
     {
         this.store = store;
         this.archive = archive;
@@ -114,8 +111,9 @@ public sealed class AutomationController
         this.authoring = authoring;
         this.providers = providers;
         this.targetSurface = targetSurface;
-        this.targetCore = targetCore;
         this.panel = panel;
+        this.files = files;
+        this.shell = shell;
     }
 
     // ---- panel message dispatch ----------------------------------------------------------------
@@ -143,7 +141,7 @@ public sealed class AutomationController
 
             case "cancelHarvestPick":
             {
-                var surface = targetCore();
+                var surface = targetSurface();
                 if (surface != null)
                     await TryEvalAsync(surface, "window.__automataRecorder && window.__automataRecorder.cancelPick()");
                 return true;
@@ -307,7 +305,7 @@ public sealed class AutomationController
                 // logs, one file per run.
                 var logs = RunLogWriter.DefaultRoot;
                 Directory.CreateDirectory(logs);
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{logs}\"") { UseShellExecute = true });
+                shell.OpenFolder(logs);
                 await panel.Log($"Opened {logs}");
                 return true;
             }
@@ -366,7 +364,7 @@ public sealed class AutomationController
             // MindAttic.Vault.Desktop; the cog opens it at Automata's tab. Saves there reach the panel live
             // (AutomataSettingsStore.Watch -> PushSettingsAsync).
             case "openVault":
-                if (!AutomataVaultSettings.OpenInVault(Str(msg, "setting")))
+                if (!shell.OpenVault(Str(msg, "setting")))
                     await panel.Log($"⚠ MindAttic Vault isn't installed — edit {settingsStore.Vault.FilePath} instead.");
                 return true;
 
@@ -405,8 +403,8 @@ public sealed class AutomationController
                 // a folder of files nobody should hand-edit any more.
                 var dbPath = store.Database.DatabasePath;
                 Directory.CreateDirectory(store.Database.DataDirectory);
-                var args = File.Exists(dbPath) ? $"/select,\"{dbPath}\"" : $"\"{store.Database.DataDirectory}\"";
-                Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
+                if (File.Exists(dbPath)) shell.RevealFile(dbPath);
+                else shell.OpenFolder(store.Database.DataDirectory);
                 await panel.Log($"Opened {store.Database.DataDirectory}");
                 return true;
             }
@@ -422,18 +420,18 @@ public sealed class AutomationController
 
     private async Task StartRecordingAsync()
     {
-        var core = targetCore();
-        if (core == null)
+        var surface = targetSurface();
+        if (surface == null)
         {
             await panel.Log("⚠ Target browser isn't ready yet — can't record.");
             return;
         }
-        await ArmRecordingCoreAsync(core, "● Recording — perform the actions to capture, then press Stop.", seedNavigate: true);
+        await ArmRecordingCoreAsync(surface, "● Recording — perform the actions to capture, then press Stop.", seedNavigate: true);
     }
 
     /// <summary>Arms the JS recorder on the given pane. Shared by whole-task recording and
     /// record-at-gap (called once a bounded run has parked at the insertion point).</summary>
-    private async Task ArmRecordingCoreAsync(CoreWebView2 core, string note, bool seedNavigate)
+    private async Task ArmRecordingCoreAsync(IBrowserSurface surface, string note, bool seedNavigate)
     {
         recorded.Clear();
         recording = true;
@@ -441,10 +439,10 @@ public sealed class AutomationController
         // from, or replaying it later would begin on the wrong page. Record-at-gap has no such
         // need — the preceding bounded replay already left the pane on the right page, and a
         // seeded Navigate step here would splice in as a bogus mid-task step.
-        if (seedNavigate && !string.IsNullOrEmpty(core.Source) && core.Source != "about:blank")
-            recorded.Add(new RecorderEvent { Kind = "navigate", Url = core.Source, Ts = NowMs() });
+        if (seedNavigate && !string.IsNullOrEmpty(surface.CurrentUrl) && surface.CurrentUrl != "about:blank")
+            recorded.Add(new RecorderEvent { Kind = "navigate", Url = surface.CurrentUrl, Ts = NowMs() });
 
-        await core.ExecuteScriptAsync("window.__automataRecorder && window.__automataRecorder.enable()");
+        await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.enable()", CancellationToken.None);
         await panel.Event("onRecordingState", "true");
         await PushRecordedPreviewAsync();
         await panel.Log(note);
@@ -452,13 +450,13 @@ public sealed class AutomationController
 
     private async Task ArmRecordingForInsertAsync(string taskId, string? parentStepId, int index, bool runStillSuspended)
     {
-        var core = targetCore();
-        if (core == null)
+        var surface = targetSurface();
+        if (surface == null)
         {
             await panel.Log("⚠ Target browser isn't ready yet — can't record.");
             return;
         }
-        await ArmRecordingCoreAsync(core, "● Recording at the insertion point — perform the action(s), then press Stop.", seedNavigate: false);
+        await ArmRecordingCoreAsync(surface, "● Recording at the insertion point — perform the action(s), then press Stop.", seedNavigate: false);
         pendingGapInsert = (taskId, parentStepId, index, runStillSuspended);
     }
 
@@ -478,9 +476,9 @@ public sealed class AutomationController
         // Mid-tree: the caller (cancelRun) already cancelled replayCts, which unblocks the still-
         // suspended RunEngineAsync — its own tail finalizes runActive/running once it resumes.
 
-        var core = targetCore();
-        if (core != null)
-            await core.ExecuteScriptAsync("window.__automataRecorder && window.__automataRecorder.disable()");
+        var surface = targetSurface();
+        if (surface != null)
+            await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.disable()", CancellationToken.None);
         recorded.Clear();
         await panel.Event("onRecordingState", "false");
     }
@@ -488,9 +486,9 @@ public sealed class AutomationController
     private async Task StopRecordingAsync(JsonNode msg)
     {
         recording = false;
-        var core = targetCore();
-        if (core != null)
-            await core.ExecuteScriptAsync("window.__automataRecorder && window.__automataRecorder.disable()");
+        var surface = targetSurface();
+        if (surface != null)
+            await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.disable()", CancellationToken.None);
 
         var steps = RecordingBuilder.Build(recorded).Select(AutomationControllerRules.ToAutomataStep).ToList();
         var runConcluded = true;
@@ -574,7 +572,7 @@ public sealed class AutomationController
             // swallowed (a pick consumes its click on purpose) and posted as a pick nothing is
             // waiting for, so it vanishes with no explanation. One pick, one answer, everybody
             // stands down.
-            if (targetCore() is { } pane)
+            if (targetSurface() is { } pane)
                 await TryEvalAsync(pane, "window.__automataRecorder && window.__automataRecorder.cancelPick()");
             await panel.Result("onHarvestPick", msg.ToJsonString());
             return;
@@ -603,9 +601,9 @@ public sealed class AutomationController
     {
         if (!recording) return;
         recorded.Add(new RecorderEvent { Kind = "navigate", Url = url, Ts = NowMs() });
-        var core = targetCore();
-        if (core != null)
-            await core.ExecuteScriptAsync("window.__automataRecorder && window.__automataRecorder.enable()");
+        var surface = targetSurface();
+        if (surface != null)
+            await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.enable()", CancellationToken.None);
         await PushRecordedPreviewAsync();
     }
 
@@ -787,10 +785,9 @@ public sealed class AutomationController
                         break;
                     case StepEvent.StepCompleted c:
                         if (c.Status == StepStatus.Healed && ownSteps.Contains(c.StepId)) healed = true;
-#if MINDATTIC_CAPTURE
                         if (c.Status == StepStatus.Failed)
-                            CaptureHooks.Raise("step-failed", new CaptureData { ["task"] = task.Name, ["step"] = c.StepId, ["message"] = c.Message });
-#endif
+                            MomentReached?.Invoke(new RunMoment("step-failed",
+                                new Dictionary<string, string?> { ["task"] = task.Name, ["step"] = c.StepId, ["message"] = c.Message }));
                         // Where an extracted value finally lands durably, rather than scrolling
                         // out of the log.
                         if (c.ExtractedText != null)
@@ -808,9 +805,8 @@ public sealed class AutomationController
                         break;
                     case StepEvent.RunCompleted rc:
                         success = rc.Success;
-#if MINDATTIC_CAPTURE
-                        CaptureHooks.Raise(rc.Success ? "run-passed" : "run-failed", new CaptureData { ["task"] = task.Name, ["summary"] = rc.Summary });
-#endif
+                        MomentReached?.Invoke(new RunMoment(rc.Success ? "run-passed" : "run-failed",
+                            new Dictionary<string, string?> { ["task"] = task.Name, ["summary"] = rc.Summary }));
                         if (gap is { PauseBeforeStepId: null } g2 && rc.Success)
                             await ArmRecordingForInsertAsync(task.Id, g2.ParentStepId, g2.Index, runStillSuspended: false);
                         break;
@@ -922,7 +918,7 @@ public sealed class AutomationController
 
     /// <summary>
     /// The path the Save/Open dialog would have returned, when the acceptance harness is driving.
-    /// A WPF file dialog cannot be operated over CDP, so the one part of the record→run→export→
+    /// A native file dialog cannot be operated over CDP, so the one part of the record→run→export→
     /// import→re-run loop that leaves the app was also the one part nothing could check. Both ends
     /// of the round trip name the same file, which is what makes it a round trip. Unset in every
     /// ordinary launch, and then the real dialog opens.
@@ -949,16 +945,17 @@ public sealed class AutomationController
         var chosen = HarnessFilePath;
         if (chosen == null)
         {
-            var dialog = new SaveFileDialog
-            {
-                FileName = ArchiveService.SuggestedZipName(display),
-                Filter = "Automata export (*.automata.zip)|*.automata.zip"
-                       + "|Automata JSON (*.automata.json)|*.automata.json"
-                       + "|Chrome DevTools Recorder (*.json)|*.json",
-            };
-            if (dialog.ShowDialog() != true) return;
-            chosen = dialog.FileName;
-            if (dialog.FilterIndex == 2) chosen = WithJsonExportExtension(chosen);
+            var automataJson = new FileTypeFilter("Automata JSON (*.automata.json)", "*.automata.json");
+            var picked = await files.SaveAsync(new FilePickerRequest(
+                [
+                    new("Automata export (*.automata.zip)", "*.automata.zip"),
+                    automataJson,
+                    new("Chrome DevTools Recorder (*.json)", "*.json"),
+                ],
+                SuggestedName: ArchiveService.SuggestedZipName(display)));
+            if (picked == null) return;
+            chosen = picked.Path;
+            if (ReferenceEquals(picked.Filter, automataJson)) chosen = WithJsonExportExtension(chosen);
         }
 
         try
@@ -1012,13 +1009,11 @@ public sealed class AutomationController
         var chosen = HarnessFilePath;
         if (chosen == null)
         {
-            var dialog = new SaveFileDialog
-            {
-                FileName = ArchiveService.SuggestedWorkspaceName(),
-                Filter = "Automata workspace (*.automata.json)|*.automata.json",
-            };
-            if (dialog.ShowDialog() != true) return;
-            chosen = WithJsonExportExtension(dialog.FileName);
+            var picked = await files.SaveAsync(new FilePickerRequest(
+                [new("Automata workspace (*.automata.json)", "*.automata.json")],
+                SuggestedName: ArchiveService.SuggestedWorkspaceName()));
+            if (picked == null) return;
+            chosen = WithJsonExportExtension(picked.Path);
         }
 
         try
@@ -1037,14 +1032,18 @@ public sealed class AutomationController
         var chosen = HarnessFilePath;
         if (chosen == null)
         {
-            var dialog = new OpenFileDialog
-            {
-                Filter = workspace
-                    ? "Automata workspace (*.automata.json)|*.automata.json|All files|*.*"
-                    : "Automata export (*.zip;*.json)|*.zip;*.json|Chrome DevTools Recorder (*.json)|*.json|All files|*.*",
-            };
-            if (dialog.ShowDialog() != true) return;
-            chosen = dialog.FileName;
+            var picked = await files.OpenAsync(new FilePickerRequest(workspace
+                ? [
+                    new("Automata workspace (*.automata.json)", "*.automata.json"),
+                    new("All files", "*.*"),
+                ]
+                : [
+                    new("Automata export (*.zip;*.json)", "*.zip", "*.json"),
+                    new("Chrome DevTools Recorder (*.json)", "*.json"),
+                    new("All files", "*.*"),
+                ]));
+            if (picked == null) return;
+            chosen = picked.Path;
         }
 
         try
@@ -1086,20 +1085,21 @@ public sealed class AutomationController
     /// the same name is replaced — importing a file under its own name is how it is refreshed.</summary>
     private async Task ImportDatasetAsync()
     {
-        string[] files;
-        if (HarnessFilePath is { } harness) files = [harness];
+        IReadOnlyList<string> paths;
+        if (HarnessFilePath is { } harness) paths = [harness];
         else
         {
-            var dialog = new OpenFileDialog
-            {
-                Filter = "Datasets (*.csv;*.json)|*.csv;*.json|All files|*.*",
-                Multiselect = true,
-            };
-            if (dialog.ShowDialog() != true) return;
-            files = dialog.FileNames;
+            var picked = await files.OpenAsync(new FilePickerRequest(
+                [
+                    new("Datasets (*.csv;*.json)", "*.csv", "*.json"),
+                    new("All files", "*.*"),
+                ],
+                Multiple: true));
+            if (picked == null) return;
+            paths = picked.Paths;
         }
 
-        foreach (var file in files)
+        foreach (var file in paths)
         {
             try
             {
@@ -1126,13 +1126,11 @@ public sealed class AutomationController
         var chosen = HarnessFilePath;
         if (chosen == null)
         {
-            var dialog = new SaveFileDialog
-            {
-                FileName = name,
-                Filter = DatasetStore.IsJson(name) ? "JSON (*.json)|*.json" : "CSV (*.csv)|*.csv",
-            };
-            if (dialog.ShowDialog() != true) return;
-            chosen = dialog.FileName;
+            var picked = await files.SaveAsync(new FilePickerRequest(
+                [DatasetStore.IsJson(name) ? new("JSON (*.json)", "*.json") : new("CSV (*.csv)", "*.csv")],
+                SuggestedName: name));
+            if (picked == null) return;
+            chosen = picked.Path;
         }
 
         try
@@ -1196,7 +1194,7 @@ public sealed class AutomationController
     /// </summary>
     private async Task ArmHarvestPickAsync(string mode, string itemSelector)
     {
-        var surface = targetCore();
+        var surface = targetSurface();
         if (surface == null)
         {
             await panel.Log("⚠ The browser pane isn't ready yet — wait for it to load, then try again.");
@@ -1213,9 +1211,9 @@ public sealed class AutomationController
     }
 
     /// <summary>Evaluates in the target pane, swallowing the failure a closed pane throws.</summary>
-    private static async Task TryEvalAsync(CoreWebView2 surface, string script)
+    private static async Task TryEvalAsync(IBrowserSurface surface, string script)
     {
-        try { await surface.ExecuteScriptAsync(script); }
+        try { await surface.EvalAsync(script, CancellationToken.None); }
         catch (Exception ex) when (ex is InvalidOperationException or COMException) { /* pane gone */ }
     }
 
@@ -1390,7 +1388,7 @@ public sealed class AutomationController
             {
                 DatasetNames = datasets.List(),
                 TaskNames = store.LoadCollections().SelectMany(c => store.LoadTasks(c.Id)).Select(t => t.Name).ToList(),
-                CurrentUrl = targetCore()?.Source,
+                CurrentUrl = targetSurface()?.CurrentUrl,
             };
             pendingDraft = await authoring.DraftAsync(description, context);
             await panel.Log(pendingDraft.Result.HasErrors
