@@ -1,22 +1,17 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Automata.Contract;
-using MindAttic.Components.Electron.Host;
+using Automata.Core.Automation;
+using Automata.Core.Automation.Model;
+using Automata.Core.Automation.Storage;
 
 namespace Automata.UiHost;
 
-/// <summary>The contract's methods (contract.ts in the Electron app). The panel's actions arrive with the UiHost's
-/// methods (AUT-T122) and target page (AUT-T123); until then a call fails saying so.</summary>
-public sealed class AppMethods(IElectronState state) : IAutomataMethods
+/// <summary>The contract's methods (contract.ts in the Electron app). The panel's other actions arrive with AUT-T122
+/// and the target page with AUT-T123; until then a call fails saying so.</summary>
+public sealed class AppMethods(
+    AutomationController controller, CollectionStore store, TaskConverter tasks, PanelState panel) : IAutomataMethods
 {
-    /// <summary>The scaffold's sample: counts into <c>app.status</c>.</summary>
-    public Task<AppGreetResult> AppGreetAsync(AppGreetParams parameters, CancellationToken cancellationToken)
-    {
-        state.Update<AppStatusState>(AutomataStatePaths.AppStatus, status =>
-            status is null
-                ? new AppStatusState(DateTimeOffset.UtcNow.ToString("O"), 1)
-                : status with { Greetings = status.Greetings + 1 });
-        return Task.FromResult(new AppGreetResult($"Hello, {parameters.Name}."));
-    }
-
     public Task<Done> CollectionCreateAsync(AutomataCollectionCreateParams parameters, CancellationToken cancellationToken) =>
         throw new NotImplementedException("CollectionCreate is not built yet.");
 
@@ -38,8 +33,16 @@ public sealed class AppMethods(IElectronState state) : IAutomataMethods
     public Task<Done> TaskCreateAsync(AutomataTaskCreateParams parameters, CancellationToken cancellationToken) =>
         throw new NotImplementedException("TaskCreate is not built yet.");
 
-    public Task<Done> TaskSaveAsync(AutomataTaskSaveParams parameters, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("TaskSave is not built yet.");
+    public async Task<Done> TaskSaveAsync(AutomataTaskSaveParams parameters, CancellationToken cancellationToken)
+    {
+        // A withheld field keeps what is stored now, not what was there when the renderer was sent the task.
+        var task = tasks.ToCore(parameters.Task, store.GetTask(parameters.Task.Id));
+        await controller.TryHandlePanelMessageAsync("saveTask", new JsonObject
+        {
+            ["task"] = JsonSerializer.SerializeToNode(task, AutomataJson.Options),
+        });
+        return new Done();
+    }
 
     public Task<Done> TaskRenameAsync(AutomataTaskRenameParams parameters, CancellationToken cancellationToken) =>
         throw new NotImplementedException("TaskRename is not built yet.");
@@ -56,8 +59,13 @@ public sealed class AppMethods(IElectronState state) : IAutomataMethods
     public Task<Done> TaskRunAsync(AutomataTaskRunParams parameters, CancellationToken cancellationToken) =>
         throw new NotImplementedException("TaskRun is not built yet.");
 
-    public Task<AutomataTaskFeatureResult> TaskFeatureAsync(TaskRef parameters, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("TaskFeature is not built yet.");
+    public Task<AutomataTaskFeatureResult> TaskFeatureAsync(TaskRef parameters, CancellationToken cancellationToken)
+    {
+        var task = store.GetTask(parameters.TaskId);
+        var collection = task is null ? null : store.GetCollection(task.CollectionId);
+        return Task.FromResult(new AutomataTaskFeatureResult(
+            task is null || collection is null ? null : tasks.Feature(collection, task)));
+    }
 
     public Task<Done> RunContinueAsync(NoParams parameters, CancellationToken cancellationToken) =>
         throw new NotImplementedException("RunContinue is not built yet.");
@@ -153,7 +161,7 @@ public sealed class AppMethods(IElectronState state) : IAutomataMethods
         throw new NotImplementedException("TargetAttach is not built yet.");
 
     public Task<LogLines> LogReadAsync(AutomataLogReadParams parameters, CancellationToken cancellationToken) =>
-        throw new NotImplementedException("LogRead is not built yet.");
+        Task.FromResult(panel.ReadLog(parameters.After));
 
     public Task<Done> LogWriteAsync(AutomataLogWriteParams parameters, CancellationToken cancellationToken) =>
         throw new NotImplementedException("LogWrite is not built yet.");

@@ -294,7 +294,7 @@ public sealed class RunnerCliDispatcher
                             outputs[done.StepId] = new Dictionary<string, string> { ["text"] = done.ExtractedText };
                         break;
                     case StepEvent.TaskPublished handed:
-                        carried.Record(handed.TaskId, handed.Values);
+                        carried.Record(handed.TaskId, handed.Values, handed.Masked);
                         output.WriteLine(
                             $"    published {string.Join(", ", handed.Values.Keys)} for the tasks after it");
                         break;

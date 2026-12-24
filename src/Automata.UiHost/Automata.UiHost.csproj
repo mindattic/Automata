@@ -11,7 +11,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MindAttic.Components.Electron.Host" Version="5.0.0" />
+    <PackageReference Include="MindAttic.Components.Electron.Host" Version="8.0.0" />
+    <PackageReference Include="MindAttic.Vault" Version="7.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Automata.Core\Automata.Core.csproj" />
   </ItemGroup>
 
   <!-- Contract\*.g.cs are generated from the Electron app's contract.ts (mindattic-contract) before each build.

@@ -10,12 +10,6 @@ using System.Text.Json.Serialization;
 
 namespace Automata.Contract;
 
-public sealed record AppGreetParams(
-    [property: JsonPropertyName("name")] string Name);
-
-public sealed record AppGreetResult(
-    [property: JsonPropertyName("text")] string Text);
-
 public sealed record AutomataCollectionCreateParams(
     [property: JsonPropertyName("name")] string Name);
 
@@ -247,7 +241,7 @@ public sealed record Aggregate(
 
 /// <param name="Masked">What the step types is a password or other secret.</param>
 /// <param name="ParentStepId">The step this one is a substep of; left out at the top level. Stands in for Core's nested children.</param>
-/// <param name="Withheld">The fields of a masked step that are set but not sent: value, or a binding's typed text as bindings.&lt;field&gt;.literal, .prefix or .suffix. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it.</param>
+/// <param name="Withheld">The fields of a masked step that are set but not sent: value, url, forEach.inlineValues, or a binding's typed text as &lt;binding&gt;.literal, .prefix or .suffix, where &lt;binding&gt; is bindings.&lt;field&gt;, runTaskInputs.&lt;name&gt;, writeDataset.columns.&lt;name&gt;, condition.left, condition.right, wait.condition.left, wait.condition.right or forEach.source. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it.</param>
 public sealed record TaskStep(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("action")] StepKind Action,
@@ -501,11 +495,6 @@ public sealed record LogLines(
 public sealed record AutomataLogWriteParams(
     [property: JsonPropertyName("line")] string Line);
 
-/// <param name="StartedAt">ISO 8601 UTC time.</param>
-public sealed record AppStatusState(
-    [property: JsonPropertyName("startedAt")] string StartedAt,
-    [property: JsonPropertyName("greetings")] long Greetings);
-
 /// <param name="Tasks">In run order.</param>
 public sealed record TaskCollection(
     [property: JsonPropertyName("id")] string Id,
@@ -748,7 +737,6 @@ public sealed record HarvestPicked(
 /// <summary>The wire name of each method.</summary>
 public static class AutomataMethodNames
 {
-    public const string AppGreet = "app.greet";
     public const string CollectionCreate = "automata.collection.create";
     public const string CollectionRename = "automata.collection.rename";
     public const string CollectionDuplicate = "automata.collection.duplicate";
@@ -801,7 +789,6 @@ public static class AutomataMethodNames
 /// <summary>Each state path.</summary>
 public static class AutomataStatePaths
 {
-    public const string AppStatus = "app.status";
     public const string Collections = "automata.collections";
     public const string Run = "automata.run";
     public const string Recording = "automata.recording";

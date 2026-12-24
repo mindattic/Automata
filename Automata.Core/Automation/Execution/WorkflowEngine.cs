@@ -161,6 +161,7 @@ public sealed partial class WorkflowEngine
         if (task.Outputs.Count > 0)
         {
             var published = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var masked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var byId = Step.Flatten(task.Steps).ToDictionary(s => s.Id, StringComparer.Ordinal);
             foreach (var output in task.Outputs)
             {
@@ -179,6 +180,8 @@ public sealed partial class WorkflowEngine
                         ReplayRunState.OutputKey(output.SourceStepId, field), out var value))
                 {
                     published[output.Name] = value;
+                    if (byId.TryGetValue(output.SourceStepId ?? "", out var producer) && producer.Masked)
+                        masked.Add(output.Name);
                 }
                 else
                 {
@@ -191,7 +194,7 @@ public sealed partial class WorkflowEngine
                 }
             }
             if (published.Count > 0)
-                yield return new StepEvent.TaskPublished(task.Id, task.Name, published);
+                yield return new StepEvent.TaskPublished(task.Id, task.Name, published, masked);
         }
 
         var success = !state.Failed;
@@ -305,7 +308,7 @@ public sealed partial class WorkflowEngine
         yield return new StepEvent.StepStarted(step.Id, step.Label);
 
         await foreach (var evt in RunControlFlowAsync(step, scope, state, walk, ct))
-            yield return evt;
+            yield return ReplayEngine.Withhold(step, evt);
     }
 
     /// <summary>
@@ -901,6 +904,7 @@ public sealed partial class WorkflowEngine
     private async IAsyncEnumerable<StepEvent> FailAsync(
         Step step, RunScope scope, ReplayRunState state, string message)
     {
+        if (step.Masked) message = ReplayEngine.WithheldFailure(step);
         log.LogWarning("Step {Label} failed: {Message}", step.Label, message);
         yield return new StepEvent.StepCompleted(step.Id, StepStatus.Failed, message, null);
         state.LastStatus = StepStatus.Failed;

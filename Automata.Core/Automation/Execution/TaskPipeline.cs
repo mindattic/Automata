@@ -1,4 +1,5 @@
 using Automata.Core.Automation.Model;
+using Automata.Core.Automation.Replay;
 
 namespace Automata.Core.Automation.Execution;
 
@@ -28,8 +29,16 @@ public static class TaskPipeline
     {
         private readonly Dictionary<string, Dictionary<string, string>> byTask = new(StringComparer.Ordinal);
 
-        public void Record(string taskId, IReadOnlyDictionary<string, string> values)
+        private readonly HashSet<(string TaskId, string Output)> maskedOutputs = [];
+
+        /// <param name="masked">The names in <paramref name="values"/> a masked step produced, which no note
+        /// may quote.</param>
+        public void Record(
+            string taskId, IReadOnlyDictionary<string, string> values, IReadOnlySet<string>? masked = null)
         {
+            maskedOutputs.RemoveWhere(o => o.TaskId == taskId);
+            foreach (var name in masked ?? new HashSet<string>())
+                maskedOutputs.Add((taskId, name.ToUpperInvariant()));
             // Replaced, not merged: a task that runs twice in one collection publishes what it
             // found the LAST time, which is the only answer that is true of the run so far.
             byTask[taskId] = new Dictionary<string, string>(values, StringComparer.OrdinalIgnoreCase);
@@ -41,6 +50,9 @@ public static class TaskPipeline
             return byTask.TryGetValue(taskId, out var values)
                 && values.TryGetValue(outputName, out value!);
         }
+
+        public bool IsMasked(string taskId, string outputName) =>
+            maskedOutputs.Contains((taskId, outputName.ToUpperInvariant()));
 
         public bool Has(string taskId) => byTask.ContainsKey(taskId);
     }
@@ -82,7 +94,8 @@ public static class TaskPipeline
             if (carried.TryGet(from.TaskId, from.OutputName, out var value))
             {
                 inputs[input.Name] = value;
-                notes.Add($"'{input.Name}' ← {Describe(from)} = {Quote(value)}");
+                notes.Add($"'{input.Name}' ← {Describe(from)} = " +
+                          (carried.IsMasked(from.TaskId, from.OutputName) ? ReplayEngine.Redacted : Quote(value)));
             }
             else if (carried.Has(from.TaskId))
             {

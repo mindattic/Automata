@@ -798,7 +798,7 @@ public sealed class AutomationController
                             await ArmRecordingForInsertAsync(task.Id, g.ParentStepId, g.Index, runStillSuspended: true);
                         break;
                     case StepEvent.TaskPublished handed:
-                        carried?.Record(handed.TaskId, handed.Values);
+                        carried?.Record(handed.TaskId, handed.Values, handed.Masked);
                         break;
                     case StepEvent.RunCompleted rc:
                         success = rc.Success;

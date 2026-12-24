@@ -233,7 +233,7 @@ const Step = t
     withheld: t
       .optional(t.array(t.string()))
       .describe(
-        "The fields of a masked step that are set but not sent: value, or a binding's typed text as bindings.<field>.literal, .prefix or .suffix. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it.",
+        "The fields of a masked step that are set but not sent: value, url, forEach.inlineValues, or a binding's typed text as <binding>.literal, .prefix or .suffix, where <binding> is bindings.<field>, runTaskInputs.<name>, writeDataset.columns.<name>, condition.left, condition.right, wait.condition.left, wait.condition.right or forEach.source. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it.",
       ),
     wait: t.optional(Wait),
     forEach: t.optional(ForEach),
@@ -432,13 +432,6 @@ export default defineContract({
   name: "Automata",
   namespace: "Automata.Contract",
   methods: {
-    // The scaffold's sample, until the host publishes the real state (AUT-T121).
-    "app.greet": {
-      params: t.object({ name: t.string() }),
-      result: t.object({ text: t.string() }),
-      description: "Greets the name and counts the greeting.",
-    },
-
     "automata.collection.create": {
       params: t.object({ name: t.string() }),
       result: Done,
@@ -756,12 +749,6 @@ export default defineContract({
   },
 
   state: {
-    // The scaffold's sample (AUT-T121 removes it).
-    "app.status": t.object({
-      startedAt: t.string().describe("ISO 8601 UTC time."),
-      greetings: t.integer(),
-    }),
-
     "automata.collections": t
       .object({
         collections: t.array(Collection),

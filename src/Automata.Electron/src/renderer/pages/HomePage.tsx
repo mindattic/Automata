@@ -1,18 +1,13 @@
-import { Button, EmptyState } from "@mindattic/electron-react";
+import { EmptyState } from "@mindattic/electron-react";
 import { host } from "../host";
 
 export function HomePage() {
-  const status = host.useHostState("app.status");
-  const greet = host.useHostCall("app.greet");
+  const tree = host.useHostState("automata.collections");
+  const count = tree?.collections.length ?? 0;
   return (
     <EmptyState
-      title={greet.data?.text ?? "Automata"}
-      description={status ? `Greetings since ${status.startedAt}: ${status.greetings.toLocaleString()}` : "Connecting to the backend..."}
-      actions={
-        <Button disabled={greet.loading} onClick={() => void greet.call({ name: "Automata" })}>
-          Say hello
-        </Button>
-      }
+      title="Automata"
+      description={tree ? `${count.toLocaleString()} ${count === 1 ? "collection" : "collections"}` : "Connecting to the backend..."}
     />
   );
 }

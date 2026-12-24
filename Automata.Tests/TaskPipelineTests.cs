@@ -64,6 +64,21 @@ public class TaskPipelineTests
 
     // ---- the rules ---------------------------------------------------------------------------
 
+    [Test]
+    public void AValueAMaskedStepProduced_IsHandedOnButNotQuoted()
+    {
+        var carried = new TaskPipeline.Carried();
+        carried.Record("first", new Dictionary<string, string> { ["token"] = "s3cret-made-up" }, new HashSet<string> { "token" });
+
+        var (inputs, notes) = TaskPipeline.Resolve(Wired("pass", "first", "Token", null), carried, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(inputs["pass"], Is.EqualTo("s3cret-made-up"));
+            Assert.That(string.Join("\n", notes), Does.Not.Contain("s3cret-made-up"));
+        });
+    }
+
     private static TaskDefinition Wired(string inputName, string fromTaskId, string outputName, string? fallback) =>
         new()
         {

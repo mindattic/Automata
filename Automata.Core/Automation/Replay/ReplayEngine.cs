@@ -62,7 +62,21 @@ public class ReplayEngine
 
     /// <summary>What a masked step reports instead of its value. Total withholding, not a scrub:
     /// a partial scrub that misses one interpolation is worse than a generic message.</summary>
-    private const string Redacted = "••••••";
+    internal const string Redacted = "••••••";
+
+    /// <summary>What a masked step's failure says.</summary>
+    internal static string WithheldFailure(Step step) =>
+        $"{step.Action} failed — details withheld because this step is masked";
+
+    /// <summary>The event as a masked step may report it; any other step's comes back as it is.</summary>
+    internal static StepEvent Withhold(Step step, StepEvent evt) =>
+        step.Masked && evt is StepEvent.StepCompleted done && done.StepId == step.Id
+            ? done with
+            {
+                Message = done.Status == StepStatus.Failed ? WithheldFailure(step) : null,
+                ExtractedText = done.ExtractedText == null ? null : Redacted,
+            }
+            : evt;
 
     public async IAsyncEnumerable<StepEvent> RunAsync(
         TaskDefinition task,
@@ -201,7 +215,7 @@ public class ReplayEngine
             // The manual-repair notice quotes nothing from the step, so it survives the redaction —
             // it is the one thing the person needs to know to fix it.
             message = status == StepStatus.Failed
-                ? $"{step.Action} failed — details withheld because this step is masked" +
+                ? WithheldFailure(step) +
                   (message?.EndsWith(MaskedNeedsManualRepair, StringComparison.Ordinal) == true
                       ? $"; {MaskedNeedsManualRepair}" : "")
                 : null;

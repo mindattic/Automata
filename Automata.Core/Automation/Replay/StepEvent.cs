@@ -52,8 +52,11 @@ public abstract record StepEvent
     /// and a run that parked never reaches it — an unfinished task has published nothing.
     /// </para>
     /// </summary>
+    /// <param name="Masked">The names in <paramref name="Values"/> that a masked step produced: they are handed on,
+    /// never shown.</param>
     public sealed record TaskPublished(
-        string TaskId, string TaskName, IReadOnlyDictionary<string, string> Values) : StepEvent;
+        string TaskId, string TaskName, IReadOnlyDictionary<string, string> Values,
+        IReadOnlySet<string>? Masked = null) : StepEvent;
 
     public sealed record RunCompleted(bool Success, string Summary) : StepEvent;
 

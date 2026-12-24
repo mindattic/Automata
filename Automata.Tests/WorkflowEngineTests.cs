@@ -1018,6 +1018,22 @@ public class WorkflowEngineTests
         Assert.That(Answer(events), Is.EqualTo(expected));
     }
 
+    [Test]
+    public async Task Aggregate_WhenMasked_NeverShowsItsAnswer()
+    {
+        SeedAmounts("4711");
+        var task = Reducing(AggregateOp.Sum);
+        task.Steps[^1].Masked = true;
+
+        var events = await Run(task, Browser());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(events.OfType<StepEvent.RunCompleted>().Single().Success, Is.True);
+            Assert.That(string.Join("\n", events), Does.Not.Contain("4711"));
+        });
+    }
+
     /// <summary>The answer is published for a later step to bind to — that is the whole point of
     /// having it in the product rather than in a script that reads the CSV afterwards.</summary>
     [Test]

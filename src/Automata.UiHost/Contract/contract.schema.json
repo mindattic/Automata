@@ -3,33 +3,6 @@
   "$id": "urn:mindattic:contract:Automata",
   "title": "Automata contract",
   "methods": {
-    "app.greet": {
-      "description": "Greets the name and counts the greeting.",
-      "params": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "additionalProperties": false
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "additionalProperties": false
-      }
-    },
     "automata.collection.create": {
       "description": "Adds an empty collection (was createCollection).",
       "params": {
@@ -530,7 +503,7 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "The fields of a masked step that are set but not sent: value, or a binding's typed text as bindings.<field>.literal, .prefix or .suffix. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
+                      "description": "The fields of a masked step that are set but not sent: value, url, forEach.inlineValues, or a binding's typed text as <binding>.literal, .prefix or .suffix, where <binding> is bindings.<field>, runTaskInputs.<name>, writeDataset.columns.<name>, condition.left, condition.right, wait.condition.left, wait.condition.right or forEach.source. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
                     },
                     "wait": {
                       "type": "object",
@@ -2437,23 +2410,6 @@
     }
   },
   "state": {
-    "app.status": {
-      "type": "object",
-      "properties": {
-        "startedAt": {
-          "type": "string",
-          "description": "ISO 8601 UTC time."
-        },
-        "greetings": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "startedAt",
-        "greetings"
-      ],
-      "additionalProperties": false
-    },
     "automata.collections": {
       "type": "object",
       "properties": {
@@ -2808,7 +2764,7 @@
                             "items": {
                               "type": "string"
                             },
-                            "description": "The fields of a masked step that are set but not sent: value, or a binding's typed text as bindings.<field>.literal, .prefix or .suffix. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
+                            "description": "The fields of a masked step that are set but not sent: value, url, forEach.inlineValues, or a binding's typed text as <binding>.literal, .prefix or .suffix, where <binding> is bindings.<field>, runTaskInputs.<name>, writeDataset.columns.<name>, condition.left, condition.right, wait.condition.left, wait.condition.right or forEach.source. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
                           },
                           "wait": {
                             "type": "object",
@@ -3896,7 +3852,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The fields of a masked step that are set but not sent: value, or a binding's typed text as bindings.<field>.literal, .prefix or .suffix. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
+                "description": "The fields of a masked step that are set but not sent: value, url, forEach.inlineValues, or a binding's typed text as <binding>.literal, .prefix or .suffix, where <binding> is bindings.<field>, runTaskInputs.<name>, writeDataset.columns.<name>, condition.left, condition.right, wait.condition.left, wait.condition.right or forEach.source. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
               },
               "wait": {
                 "type": "object",
@@ -5521,7 +5477,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The fields of a masked step that are set but not sent: value, or a binding's typed text as bindings.<field>.literal, .prefix or .suffix. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
+                "description": "The fields of a masked step that are set but not sent: value, url, forEach.inlineValues, or a binding's typed text as <binding>.literal, .prefix or .suffix, where <binding> is bindings.<field>, runTaskInputs.<name>, writeDataset.columns.<name>, condition.left, condition.right, wait.condition.left, wait.condition.right or forEach.source. In automata.task.save, a field still listed keeps what the host has stored; one not listed becomes what was sent. A listed field on a step that is no longer masked is cleared, so unmasking never shows it."
               },
               "wait": {
                 "type": "object",

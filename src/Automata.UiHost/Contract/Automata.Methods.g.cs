@@ -15,10 +15,6 @@ namespace Automata.Contract;
 /// <summary>The Automata host methods. Register an implementation in DI and map it with MapHostMethods&lt;IAutomataMethods&gt;().</summary>
 public interface IAutomataMethods
 {
-    /// <summary>Greets the name and counts the greeting.</summary>
-    [HostMethod(AutomataMethodNames.AppGreet)]
-    Task<AppGreetResult> AppGreetAsync(AppGreetParams parameters, CancellationToken cancellationToken);
-
     /// <summary>Adds an empty collection (was createCollection).</summary>
     [HostMethod(AutomataMethodNames.CollectionCreate)]
     Task<Done> CollectionCreateAsync(AutomataCollectionCreateParams parameters, CancellationToken cancellationToken);
