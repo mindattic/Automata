@@ -23,10 +23,12 @@ public static class AutomataStart
             .AddSingleton<ChosenPaths>()
             .AddSingleton<IShellActions, ShellActions>()
             .AddSingleton<PanelCalls>()
-            // No page to drive, and none to hear a recorder from, until the engine attaches to the target view (AUT-T123).
+            .AddSingleton<TargetSessionRecording>()
+            .AddSingleton<TargetPage>()
+            // The page is asked for at each use, since the controller is made before it and views come and go.
             .AddSingleton(sp => new AutomationHost(
                 sp.GetRequiredService<PanelState>(), sp.GetRequiredService<ChosenPaths>(),
-                sp.GetRequiredService<IShellActions>(), () => null, _ => null));
+                sp.GetRequiredService<IShellActions>(), () => sp.GetRequiredService<TargetPage>().Surface, RecorderMessages.ParseEvent));
         builder.AddContract<IAutomataMethods, AppMethods>();
         return builder;
     }

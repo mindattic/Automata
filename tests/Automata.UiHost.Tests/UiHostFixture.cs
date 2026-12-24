@@ -21,7 +21,7 @@ public sealed class Isolation
         foreach (var (name, folder) in new[]
         {
             ("MINDATTIC_VAULT_ROAMING_ROOT", "roaming"), ("MINDATTIC_VAULT_LOCAL_ROOT", "local"),
-            ("AUTOMATA_DEMOS_ROOT", "demos"), ("AUTOMATA_LOGS_ROOT", "logs"), ("AUTOMATA_COLLECTIONS_ROOT", "old-collections"),
+            ("AUTOMATA_DEMOS_ROOT", "demos"), ("AUTOMATA_LOGS_ROOT", "logs"), ("AUTOMATA_RECORDINGS_ROOT", "recordings"), ("AUTOMATA_COLLECTIONS_ROOT", "old-collections"),
             ("AUTOMATA_DATASETS_ROOT", "old-datasets"), ("AUTOMATA_RUNS_ROOT", "old-runs"),
             ("AUTOMATA_PARKED_ROOT", "old-parked"), ("AUTOMATA_SCHEDULE_PATH", "old-schedule.json"),
             ("AUTOMATA_SETTINGS_PATH", "old-settings.json"),

@@ -191,7 +191,7 @@ public interface IAutomataMethods
     [HostMethod(AutomataMethodNames.SettingsSaveLayout)]
     Task<Done> SettingsSaveLayoutAsync(AutomataSettingsSaveLayoutParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Connects the engine to the target view on the app's DevTools port, which the host knows from its start. Called each time the view is made anew.</summary>
+    /// <summary>Connects the engine to the target view on the app's DevTools port. Main calls it each time the view is made anew and each time a host connects.</summary>
     [HostMethod(AutomataMethodNames.TargetAttach)]
     Task<AutomataTargetAttachResult> TargetAttachAsync(AutomataTargetAttachParams parameters, CancellationToken cancellationToken);
 

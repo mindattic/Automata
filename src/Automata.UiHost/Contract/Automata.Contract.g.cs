@@ -477,9 +477,11 @@ public sealed record AutomataSettingsSaveLayoutParams(
     [property: JsonPropertyName("panelDetached"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PanelDetached = null,
     [property: JsonPropertyName("panelWindow"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SidebarWindowBounds? PanelWindow = null);
 
-/// <param name="TargetId">BrowserState.targetId of the target view: the only page to attach to.</param>
+/// <param name="TargetId">The target view's DevTools target id: the only page to attach to.</param>
+/// <param name="DebugPort">The DevTools port the app really has open on 127.0.0.1; left out when it has none.</param>
 public sealed record AutomataTargetAttachParams(
-    [property: JsonPropertyName("targetId")] string TargetId);
+    [property: JsonPropertyName("targetId")] string TargetId,
+    [property: JsonPropertyName("debugPort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? DebugPort = null);
 
 /// <param name="Error">Why the engine can't drive the page; null when it can.</param>
 public sealed record AutomataTargetAttachResult(

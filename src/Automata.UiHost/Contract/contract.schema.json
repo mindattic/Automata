@@ -2329,14 +2329,18 @@
       }
     },
     "automata.target.attach": {
-      "description": "Connects the engine to the target view on the app's DevTools port, which the host knows from its start. Called each time the view is made anew.",
+      "description": "Connects the engine to the target view on the app's DevTools port. Main calls it each time the view is made anew and each time a host connects.",
       "timeoutMs": 60000,
       "params": {
         "type": "object",
         "properties": {
           "targetId": {
             "type": "string",
-            "description": "BrowserState.targetId of the target view: the only page to attach to."
+            "description": "The target view's DevTools target id: the only page to attach to."
+          },
+          "debugPort": {
+            "type": "integer",
+            "description": "The DevTools port the app really has open on 127.0.0.1; left out when it has none."
           }
         },
         "required": [

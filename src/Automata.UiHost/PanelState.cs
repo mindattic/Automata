@@ -46,6 +46,10 @@ public sealed class PanelState(
         state.Set(AutomataStatePaths.Flow, new FlowState(false, null));
     }
 
+    /// <summary>Whether the engine has the target page, or why it can't have it.</summary>
+    public void Target(bool attached, string? error = null) =>
+        state.Set(AutomataStatePaths.Target, new TargetState(attached, error is null ? null : masked.Redact(error)));
+
     // ---- the log ----
 
     public Task Log(string line)

@@ -19,6 +19,10 @@
     <ProjectReference Include="..\..\Automata.Core\Automata.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Automata.UiHost.Tests" />
+  </ItemGroup>
+
   <!-- Contract\*.g.cs are generated from the Electron app's contract.ts (mindattic-contract) before each build.
        A fresh checkout has no node_modules yet, so the build installs them first (npm ci, from the lockfile and kit\). -->
   <Target Name="GenerateContract" BeforeTargets="BeforeBuild" Inputs="$(ElectronApp)\contract.ts" Outputs="Contract\Automata.Contract.g.cs;Contract\Automata.Methods.g.cs">

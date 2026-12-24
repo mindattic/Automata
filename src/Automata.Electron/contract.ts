@@ -732,14 +732,17 @@ export default defineContract({
 
     "automata.target.attach": {
       params: t.object({
-        targetId: t.string().describe("BrowserState.targetId of the target view: the only page to attach to."),
+        targetId: t.string().describe("The target view's DevTools target id: the only page to attach to."),
+        debugPort: t
+          .optional(t.integer())
+          .describe("The DevTools port the app really has open on 127.0.0.1; left out when it has none."),
       }),
       result: t.object({
         error: t.nullable(t.string()).describe("Why the engine can't drive the page; null when it can."),
       }),
       timeoutMs: 60_000,
       description:
-        "Connects the engine to the target view on the app's DevTools port, which the host knows from its start. Called each time the view is made anew.",
+        "Connects the engine to the target view on the app's DevTools port. Main calls it each time the view is made anew and each time a host connects.",
     },
 
     "automata.log.read": {

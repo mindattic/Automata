@@ -15,12 +15,12 @@
     "contract": "mindattic-contract contract.ts --out ../Automata.UiHost/Contract"
   },
   "devDependencies": {
-    "@mindattic/electron-bridge": "file:kit/mindattic-electron-bridge-1.0.0-8413341.tgz",
-    "@mindattic/electron-build": "file:kit/mindattic-electron-build-1.0.0-8413341.tgz",
-    "@mindattic/electron-main": "file:kit/mindattic-electron-main-1.0.0-8413341.tgz",
-    "@mindattic/electron-react": "file:kit/mindattic-electron-react-1.0.0-8413341.tgz",
-    "@mindattic/electron-shell": "file:kit/mindattic-electron-shell-1.0.0-8413341.tgz",
-    "@mindattic/electron-tokens": "file:kit/mindattic-electron-tokens-1.0.0-8413341.tgz",
+    "@mindattic/electron-bridge": "file:kit/mindattic-electron-bridge-1.0.0-gd628962.tgz",
+    "@mindattic/electron-build": "file:kit/mindattic-electron-build-1.0.0-gd628962.tgz",
+    "@mindattic/electron-main": "file:kit/mindattic-electron-main-1.0.0-gd628962.tgz",
+    "@mindattic/electron-react": "file:kit/mindattic-electron-react-1.0.0-gd628962.tgz",
+    "@mindattic/electron-shell": "file:kit/mindattic-electron-shell-1.0.0-gd628962.tgz",
+    "@mindattic/electron-tokens": "file:kit/mindattic-electron-tokens-1.0.0-gd628962.tgz",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

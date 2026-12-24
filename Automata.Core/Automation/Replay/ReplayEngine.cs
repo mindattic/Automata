@@ -319,7 +319,7 @@ public class ReplayEngine
                 return (StepStatus.Failed, "navigate step has no URL", null);
             var navError = await TryNavigateAsync(browser, url!, ct);
             if (navError != null) return (StepStatus.Failed, navError, null);
-            await BrowserActions.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
+            await BrowserFormHelpers.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
 
             // A fresh document is at 100% again. Re-applying is what makes the zoom a property of
             // the run rather than of one page — a task that zoomed out to reach a wide layout
@@ -341,7 +341,7 @@ public class ReplayEngine
         {
             await browser.PressEnterAsync(ct);
             await Task.Delay(300, ct);
-            await BrowserActions.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
+            await BrowserFormHelpers.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
             return (StepStatus.Passed, "pressed Enter", null);
         }
 
@@ -428,7 +428,7 @@ public class ReplayEngine
             case StepAction.Click:
                 await browser.ClickAtPointAsync(resolved.CenterX, resolved.CenterY, ct);
                 await Task.Delay(300, ct);
-                await BrowserActions.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
+                await BrowserFormHelpers.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
                 return (passStatus, $"clicked{healNote}", null);
 
             case StepAction.PressEnter:
@@ -436,7 +436,7 @@ public class ReplayEngine
                 await Task.Delay(150, ct);
                 await browser.PressEnterAsync(ct);
                 await Task.Delay(300, ct);
-                await BrowserActions.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
+                await BrowserFormHelpers.WaitForSettleAsync(browser, timeoutMs, options.SettlePollMs, ct);
                 return (passStatus, $"pressed Enter{healNote}", null);
 
             case StepAction.TypeText:

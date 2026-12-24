@@ -11,3 +11,8 @@ repo, `node tools/awn-observe.mjs status automata` (run/record state, selected t
 `watch automata`. Every session's target-pane actions are in Downloads as
 `Automata-session-*.autowebnav-recording.json`, independent of the ● Record button (which still
 records a task to edit).
+
+The Electron app (src/Automata.Electron) registers the same way from its UiHost, both panes on its one DevTools
+port: AUTOMATA_TARGET_CDP_PORT or 9371, or a free one when that is taken; 127.0.0.1 only, and none in `--tour`. Its
+session recording keeps less: that a field was filled in, never what with, and addresses without their query.
+AUTOMATA_RECORDINGS_ROOT puts it somewhere other than Downloads.

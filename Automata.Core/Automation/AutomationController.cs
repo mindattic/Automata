@@ -59,7 +59,17 @@ public sealed class AutomationController
     public event Action<RunMoment>? MomentReached;
 
     private bool recording;
+    /// <summary>Guarded by <see cref="recordedGate"/>: a host without a UI thread hands recorder messages over while
+    /// a preview or a Stop is reading what came before.</summary>
     private readonly List<RecorderEvent> recorded = [];
+    private readonly Lock recordedGate = new();
+
+    /// <summary>Far more than a person records. A page can post as many events as it likes.</summary>
+    private const int MaxRecordedEvents = 10_000;
+
+    /// <summary>1 while a harvest pick is awaited. The page says when it was made, so one nobody asked for is not
+    /// believed.</summary>
+    private int pickAwaited;
     private CancellationTokenSource? replayCts;
     private ReplayControl? replayControl;
     private bool runActive;
@@ -147,6 +157,7 @@ public sealed class AutomationController
 
             case "cancelHarvestPick":
             {
+                pickAwaited = 0;
                 var surface = targetSurface();
                 if (surface != null)
                     await TryEvalAsync(surface, "window.__automataRecorder && window.__automataRecorder.cancelPick()");
@@ -422,6 +433,27 @@ public sealed class AutomationController
 
     // ---- recording -----------------------------------------------------------------------------
 
+    /// <summary>False when it wasn't added: the recording is over, or is full.</summary>
+    private bool AddRecorded(RecorderEvent evt)
+    {
+        lock (recordedGate)
+        {
+            if (!recording || recorded.Count >= MaxRecordedEvents) return false;
+            recorded.Add(evt);
+            return true;
+        }
+    }
+
+    private void ClearRecorded()
+    {
+        lock (recordedGate) recorded.Clear();
+    }
+
+    private List<Step> RecordedSteps()
+    {
+        lock (recordedGate) return RecordingBuilder.Build(recorded).Select(AutomationControllerRules.ToAutomataStep).ToList();
+    }
+
     private static long NowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     private async Task StartRecordingAsync()
@@ -439,14 +471,14 @@ public sealed class AutomationController
     /// record-at-gap (called once a bounded run has parked at the insertion point).</summary>
     private async Task ArmRecordingCoreAsync(IBrowserSurface surface, string note, bool seedNavigate)
     {
-        recorded.Clear();
+        ClearRecorded();
         recording = true;
         // Whole-task recording starts a brand-new task, so it seeds where the user is starting
         // from, or replaying it later would begin on the wrong page. Record-at-gap has no such
         // need — the preceding bounded replay already left the pane on the right page, and a
         // seeded Navigate step here would splice in as a bogus mid-task step.
         if (seedNavigate && !string.IsNullOrEmpty(surface.CurrentUrl) && surface.CurrentUrl != "about:blank")
-            recorded.Add(new RecorderEvent { Kind = "navigate", Url = surface.CurrentUrl, Ts = NowMs() });
+            AddRecorded(new RecorderEvent { Kind = "navigate", Url = surface.CurrentUrl, Ts = NowMs() });
 
         await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.enable()", CancellationToken.None);
         await panel.Event("onRecordingState", "true");
@@ -484,8 +516,8 @@ public sealed class AutomationController
 
         var surface = targetSurface();
         if (surface != null)
-            await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.disable()", CancellationToken.None);
-        recorded.Clear();
+            await TryEvalAsync(surface, "window.__automataRecorder && window.__automataRecorder.disable()");
+        ClearRecorded();
         await panel.Event("onRecordingState", "false");
     }
 
@@ -494,9 +526,9 @@ public sealed class AutomationController
         recording = false;
         var surface = targetSurface();
         if (surface != null)
-            await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.disable()", CancellationToken.None);
+            await TryEvalAsync(surface, "window.__automataRecorder && window.__automataRecorder.disable()");
 
-        var steps = RecordingBuilder.Build(recorded).Select(AutomationControllerRules.ToAutomataStep).ToList();
+        var steps = RecordedSteps();
         var runConcluded = true;
 
         if (pendingGapInsert is { } gap)
@@ -551,7 +583,7 @@ public sealed class AutomationController
             }
         }
 
-        recorded.Clear();
+        ClearRecorded();
         await panel.Event("onRecordingState", "false");
         // A gap-recording session kept "running" true (see RunEngineAsync) so Cancel stayed
         // available throughout — reset it now that the session is actually over. Idempotent (and
@@ -571,6 +603,7 @@ public sealed class AutomationController
         // recording guard below, not after it.
         if (msg["kind"]?.GetValue<string>() == "pick")
         {
+            if (Interlocked.Exchange(ref pickAwaited, 0) == 0) return;
             // Arming a pick arms EVERY document on the page — the top one and every frame at any
             // depth — because the user points at a thing on screen and has no reason to know which
             // document drew it. Only the document that got the click disarms itself, so without
@@ -589,7 +622,7 @@ public sealed class AutomationController
         {
             var evt = parseRecorderEvent(msg.ToJsonString());
             if (evt == null) return;
-            recorded.Add(evt);
+            if (!AddRecorded(evt)) return;
             await PushRecordedPreviewAsync();
         }
         catch (Exception ex)
@@ -603,7 +636,7 @@ public sealed class AutomationController
     public async Task OnTargetNavigationCompletedAsync(string url)
     {
         if (!recording) return;
-        recorded.Add(new RecorderEvent { Kind = "navigate", Url = url, Ts = NowMs() });
+        AddRecorded(new RecorderEvent { Kind = "navigate", Url = url, Ts = NowMs() });
         var surface = targetSurface();
         if (surface != null)
             await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.enable()", CancellationToken.None);
@@ -1208,6 +1241,7 @@ public sealed class AutomationController
 
         var arg = JsonSerializer.Serialize(itemSelector, AutomataJson.Options);
         var wanted = mode == "field" ? "field" : "row";
+        pickAwaited = 1;
         await TryEvalAsync(surface,
             $"window.__automataRecorder && window.__automataRecorder.pick(\"{wanted}\", {arg})");
         await panel.Log(wanted == "row"
@@ -1219,7 +1253,7 @@ public sealed class AutomationController
     private static async Task TryEvalAsync(IBrowserSurface surface, string script)
     {
         try { await surface.EvalAsync(script, CancellationToken.None); }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException) { /* pane gone */ }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or TimeoutException) { /* pane gone */ }
     }
 
     private Task PushDemoSurveyAsync()
@@ -1307,7 +1341,7 @@ public sealed class AutomationController
 
     private Task PushRecordedPreviewAsync()
     {
-        var steps = RecordingBuilder.Build(recorded).Select(AutomationControllerRules.ToAutomataStep).ToList();
+        var steps = RecordedSteps();
         var json = JsonSerializer.Serialize(steps, AutomataJson.Options);
         return panel.Result("onRecordedSteps", json);
     }
