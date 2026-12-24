@@ -18,12 +18,15 @@ public static class AutomataStart
         builder.Services
             .AddMindAtticVault(builder.Configuration)
             .AddAutomataCore()
-            .AddSingleton<MaskedText>()
             .AddSingleton<TaskConverter>()
             .AddSingleton<PanelState>()
+            .AddSingleton<ChosenPaths>()
+            .AddSingleton<IShellActions, ShellActions>()
+            .AddSingleton<PanelCalls>()
             // No page to drive, and none to hear a recorder from, until the engine attaches to the target view (AUT-T123).
             .AddSingleton(sp => new AutomationHost(
-                sp.GetRequiredService<PanelState>(), new NoFilePicker(), new ShellActions(), () => null, _ => null));
+                sp.GetRequiredService<PanelState>(), sp.GetRequiredService<ChosenPaths>(),
+                sp.GetRequiredService<IShellActions>(), () => null, _ => null));
         builder.AddContract<IAutomataMethods, AppMethods>();
         return builder;
     }

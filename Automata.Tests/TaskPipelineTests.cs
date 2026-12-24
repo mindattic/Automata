@@ -79,6 +79,19 @@ public class TaskPipelineTests
         });
     }
 
+    [Test]
+    public void AValueAMaskedStepWillType_IsNotQuoted()
+    {
+        var carried = new TaskPipeline.Carried();
+        carried.Record("first", new Dictionary<string, string> { ["token"] = "s3cret-made-up" });
+        var task = Wired("pass", "first", "token", null);
+        task.Steps =
+        [
+            new Step { Masked = true, Bindings = new() { ["Value"] = new() { Kind = BindingKind.TaskInput, ParameterName = "pass" } } },
+        ];
+        Assert.That(string.Join("\n", TaskPipeline.Resolve(task, carried, null).Notes), Does.Contain("'pass' ←").And.Not.Contain("s3cret-made-up"));
+    }
+
     private static TaskDefinition Wired(string inputName, string fromTaskId, string outputName, string? fallback) =>
         new()
         {

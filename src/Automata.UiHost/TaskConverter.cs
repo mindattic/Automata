@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Automata.Contract;
+using Automata.Core.Automation;
 using Automata.Core.Automation.Flow;
 using Automata.Core.Automation.Model;
 
@@ -9,7 +10,8 @@ namespace Automata.UiHost;
 /// <summary>
 /// The one place Core's nested steps become the contract's flat ones and back. A step crosses to the renderer only
 /// through here, and what a masked step types never does: the field is left out and named in
-/// <see cref="TaskStep.Withheld"/>. The two models share their JSON names, so the rest is carried over as JSON.
+/// <see cref="TaskStep.Withheld"/>. So is the default of an input that a masked step takes its value from, named in
+/// <see cref="TaskInputField.Withheld"/>. The two models share their JSON names, so the rest is carried over as JSON.
 /// </summary>
 public sealed class TaskConverter(MaskedText masked)
 {
@@ -26,8 +28,11 @@ public sealed class TaskConverter(MaskedText masked)
 
     public AutomationTask ToContract(TaskDefinition task)
     {
-        var node = JsonSerializer.SerializeToNode(task, AutomataJson.Options)!.AsObject();
-        node["steps"] = JsonSerializer.SerializeToNode(Flatten(task.Steps), ContractJson);
+        var copy = Clone(task);
+        var withheld = WithholdInputs(copy);
+        var node = JsonSerializer.SerializeToNode(copy, AutomataJson.Options)!.AsObject();
+        node["steps"] = JsonSerializer.SerializeToNode(Flatten(copy.Steps), ContractJson);
+        foreach (var index in withheld) node["inputs"]![index]!["withheld"] = new JsonArray(DefaultField);
         return node.Deserialize<AutomationTask>(ContractJson)!;
     }
 
@@ -70,6 +75,7 @@ public sealed class TaskConverter(MaskedText masked)
     public FeatureView Feature(Collection collection, TaskDefinition task)
     {
         var copy = Clone(task);
+        WithholdInputs(copy);
         var reasons = new List<string>();
         foreach (var step in Step.Flatten(copy.Steps))
             if (Withhold(step).Count > 0)
@@ -85,7 +91,8 @@ public sealed class TaskConverter(MaskedText masked)
 
     /// <summary>
     /// The task to store. A masked step's field listed in <see cref="TaskStep.Withheld"/> keeps what
-    /// <paramref name="stored"/> has; listed on a step that is no longer masked, it is cleared.
+    /// <paramref name="stored"/> has; listed on a step that is no longer masked, it is cleared. An input's default goes
+    /// by the same rule, masked for as long as a masked step takes its value from it.
     /// </summary>
     /// <exception cref="ArgumentException">The steps are no tree: an id twice, or a parent that isn't there.</exception>
     public TaskDefinition ToCore(AutomationTask task, TaskDefinition? stored)
@@ -115,6 +122,7 @@ public sealed class TaskConverter(MaskedText masked)
         // A step under itself is reachable from nowhere, and would be lost without a word.
         if (Step.Flatten(result.Steps).Count() != after.Count)
             throw new ArgumentException("The task has steps that are under each other.");
+        RestoreInputs(task.Inputs, result, stored);
         return result;
     }
 
@@ -124,8 +132,8 @@ public sealed class TaskConverter(MaskedText masked)
         var step = node.Deserialize<Step>(AutomataJson.Options)!;
 
         var withheld = new HashSet<string>(sent.Withheld ?? [], StringComparer.Ordinal);
-        var kept = stored is null || !step.Masked ? [] : Fields(stored).ToDictionary(f => f.Name, f => f.Get());
-        foreach (var field in Fields(step).Where(f => withheld.Contains(f.Name)))
+        var kept = stored is null || !step.Masked ? [] : MaskedFields.Of(stored).ToDictionary(f => f.Name, f => f.Get());
+        foreach (var field in MaskedFields.Of(step).Where(f => withheld.Contains(f.Name)))
             field.Set(kept.GetValueOrDefault(field.Name));
 
         // What a masked step types must not live on in the label written before it was masked.
@@ -135,51 +143,13 @@ public sealed class TaskConverter(MaskedText masked)
 
     // ---- what a masked step types ----
 
-    /// <summary>A text field of a step that can hold what it types.</summary>
-    private sealed record Field(string Name, Func<string?> Get, Action<string?> Set);
-
-    private static IEnumerable<Field> Fields(Step step)
-    {
-        yield return new("value", () => step.Value, v => step.Value = v);
-        yield return new("url", () => step.Url, v => step.Url = v);
-        if (step.ForEach is { } loop)
-            yield return new("forEach.inlineValues",
-                () => loop.InlineValues is { Count: > 0 } values ? JsonSerializer.Serialize(values) : null,
-                v => loop.InlineValues = v is null ? null : JsonSerializer.Deserialize<List<string>>(v));
-        foreach (var (name, binding) in Bindings(step))
-        {
-            yield return new(name + ".literal", () => binding.Literal, v => binding.Literal = v);
-            yield return new(name + ".prefix", () => binding.Prefix, v => binding.Prefix = v);
-            yield return new(name + ".suffix", () => binding.Suffix, v => binding.Suffix = v);
-        }
-    }
-
-    /// <summary>Every binding a step holds, by the name <see cref="TaskStep.Withheld"/> gives it.</summary>
-    private static IEnumerable<(string Name, BindingRef Binding)> Bindings(Step step)
-    {
-        foreach (var (field, binding) in step.Bindings ?? []) yield return ("bindings." + field, binding);
-        foreach (var (name, binding) in step.RunTaskInputs ?? []) yield return ("runTaskInputs." + name, binding);
-        foreach (var (name, binding) in step.WriteDataset?.Columns ?? []) yield return ("writeDataset.columns." + name, binding);
-        if (step.Condition is { } condition)
-        {
-            yield return ("condition.left", condition.Left);
-            if (condition.Right is { } right) yield return ("condition.right", right);
-        }
-        if (step.Wait?.Condition is { } awaited)
-        {
-            yield return ("wait.condition.left", awaited.Left);
-            if (awaited.Right is { } right) yield return ("wait.condition.right", right);
-        }
-        if (step.ForEach is { } loop) yield return ("forEach.source", loop.Source);
-    }
-
     /// <summary>Takes what a masked step types out of <paramref name="copy"/>, and names the fields it was in.</summary>
     private List<string> Withhold(Step copy)
     {
         var names = new List<string>();
         if (!copy.Masked) return names;
         var secrets = Learn(copy);
-        foreach (var field in Fields(copy))
+        foreach (var field in MaskedFields.Of(copy))
         {
             if (string.IsNullOrEmpty(field.Get())) continue;
             field.Set(null);
@@ -192,17 +162,7 @@ public sealed class TaskConverter(MaskedText masked)
     /// <summary>Tells <see cref="MaskedText"/> what the step types, and answers with it.</summary>
     private List<string> Learn(Step step)
     {
-        var secrets = new List<string>();
-        foreach (var field in Fields(step))
-        {
-            if (field.Get() is not { Length: > 0 } text) continue;
-            if (field.Name == "forEach.inlineValues") secrets.AddRange(step.ForEach!.InlineValues!);
-            else secrets.Add(text);
-        }
-        foreach (var (_, binding) in Bindings(step))
-            if (binding is { Kind: BindingKind.EnvVar, EnvVarName: { Length: > 0 } variable }
-                && Environment.GetEnvironmentVariable(variable) is { Length: > 0 } value)
-                secrets.Add(value);
+        var secrets = MaskedFields.Secrets(step);
         masked.Learn(secrets);
         return secrets;
     }
@@ -210,8 +170,66 @@ public sealed class TaskConverter(MaskedText masked)
     private static void CleanLabels(Step step, List<string> secrets)
     {
         step.Label = MaskedText.Redact(step.Label, secrets);
-        foreach (var (_, binding) in Bindings(step))
+        foreach (var (_, binding) in MaskedFields.Bindings(step))
             if (binding.Label is { } label) binding.Label = MaskedText.Redact(label, secrets);
+    }
+
+    // ---- the inputs masked steps take their value from ----
+
+    private const string DefaultField = "default";
+
+    /// <summary>Takes the default out of every input of <paramref name="copy"/> that a masked step takes its value
+    /// from, and answers with their places in the list.</summary>
+    private List<int> WithholdInputs(TaskDefinition copy)
+    {
+        var withheld = new List<int>();
+        CleanInputText(copy);
+        var names = MaskedFields.SecretInputs(copy);
+        for (var i = 0; i < copy.Inputs.Count; i++)
+        {
+            if (!names.Contains(copy.Inputs[i].Name) || string.IsNullOrEmpty(copy.Inputs[i].Default)) continue;
+            copy.Inputs[i].Default = null;
+            withheld.Add(i);
+        }
+        return withheld;
+    }
+
+    /// <summary>Gives the inputs of <paramref name="result"/> whose default was withheld what is stored, or nothing
+    /// when no masked step takes its value from them any more.</summary>
+    private void RestoreInputs(IReadOnlyList<TaskInputField> sent, TaskDefinition result, TaskDefinition? stored)
+    {
+        var names = MaskedFields.SecretInputs(result);
+        var before = stored?.Inputs ?? [];
+        var listed = result.Inputs.Where((_, i) => sent[i].Withheld?.Contains(DefaultField) == true).ToList();
+
+        // An input has no id. One that is gone and one that is new, both withheld, are one input renamed.
+        var gone = stored is null ? [] : MaskedFields.SecretInputs(stored)
+            .Where(name => Named(before, name)?.Default is { Length: > 0 } && Named(result.Inputs, name) is null).ToList();
+        var renamed = listed.Where(input => Named(before, input.Name) is null).ToList();
+
+        foreach (var input in listed)
+        {
+            var source = Named(before, input.Name)
+                ?? (gone.Count == 1 && renamed.Count == 1 ? Named(before, gone[0]) : null);
+            input.Default = names.Contains(input.Name) ? source?.Default : null;
+        }
+        CleanInputText(result);
+
+        static TaskInput? Named(List<TaskInput> inputs, string name) =>
+            inputs.Find(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Takes the withheld inputs' defaults out of the text beside them: their descriptions and the masked
+    /// steps' labels.</summary>
+    private void CleanInputText(TaskDefinition task)
+    {
+        var names = MaskedFields.SecretInputs(task);
+        var inputs = task.Inputs.Where(i => names.Contains(i.Name)).ToList();
+        var secrets = inputs.Select(i => i.Default).OfType<string>().ToList();
+        masked.Learn(secrets);
+        foreach (var input in inputs)
+            if (input.Description is { } description) input.Description = MaskedText.Redact(description, secrets);
+        foreach (var step in Step.Flatten(task.Steps).Where(s => s.Masked)) CleanLabels(step, secrets);
     }
 
     private static Step WithoutChildren(Step step)

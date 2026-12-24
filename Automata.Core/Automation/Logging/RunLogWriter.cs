@@ -11,13 +11,19 @@ namespace Automata.Core.Automation.Logging;
 /// </summary>
 public sealed class RunLogWriter
 {
-    public static string DefaultRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Automata", "Logs");
+    /// <summary><c>AUTOMATA_LOGS_ROOT</c> puts a test's or a harness's logs somewhere else.</summary>
+    public static string DefaultRoot =>
+        Environment.GetEnvironmentVariable("AUTOMATA_LOGS_ROOT") is { Length: > 0 } root ? root : Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Automata", "Logs");
 
     public string FilePath { get; }
 
-    public RunLogWriter(string taskName, string? rootPath = null)
+    private readonly MaskedText masked;
+
+    /// <param name="masked">What masked steps type, which no line may hold.</param>
+    public RunLogWriter(string taskName, string? rootPath = null, MaskedText? masked = null)
     {
+        this.masked = masked ?? new MaskedText();
         var root = rootPath ?? DefaultRoot;
         Directory.CreateDirectory(root);
 
@@ -27,9 +33,9 @@ public sealed class RunLogWriter
             path = Path.Combine(root, $"{baseName}-{n}.log");
         FilePath = path;
 
-        File.WriteAllText(FilePath, $"[{DateTime.Now:HH:mm:ss}] Run log for '{taskName}'{Environment.NewLine}");
+        File.WriteAllText(FilePath, $"[{DateTime.Now:HH:mm:ss}] Run log for '{this.masked.Redact(taskName)}'{Environment.NewLine}");
     }
 
     public void WriteLine(string line) =>
-        File.AppendAllText(FilePath, $"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");
+        File.AppendAllText(FilePath, $"[{DateTime.Now:HH:mm:ss}] {masked.Redact(line)}{Environment.NewLine}");
 }

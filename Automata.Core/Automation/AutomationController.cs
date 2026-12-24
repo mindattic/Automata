@@ -53,6 +53,7 @@ public sealed class AutomationController
     private readonly IShellActions shell;
     private readonly Func<string, RecorderEvent?> parseRecorderEvent;
     private readonly LegacyImportReport? startupImport;
+    private readonly MaskedText masked;
 
     /// <summary>A step failed, or a run passed or failed. Raised as it happens.</summary>
     public event Action<RunMoment>? MomentReached;
@@ -67,6 +68,9 @@ public sealed class AutomationController
     /// Back/Forward/Reload/typed URL) during either would be captured as a stray step or race a
     /// step in flight, so a host should gate its own navigation UI on this.</summary>
     public bool IsBusy => recording || runActive;
+
+    /// <summary>A draft is waiting to be inserted or edited.</summary>
+    public bool HasDraft => pendingDraft != null;
 
     /// <summary>Set by Cancel while a collection run is in progress — checked between tasks so
     /// Cancel stops the whole collection, not just whichever task happens to be running.</summary>
@@ -94,8 +98,10 @@ public sealed class AutomationController
         IClock clock,
         FlowAuthoringService authoring,
         IReadOnlyList<IToolCallingLlm> providers,
-        AutomationHost host)
+        AutomationHost host,
+        MaskedText? masked = null)
     {
+        this.masked = masked ?? new MaskedText();
         this.store = store;
         this.archive = archive;
         this.engine = engine;
@@ -669,8 +675,8 @@ public sealed class AutomationController
         {
             // Fire-and-forget caller: without this the failure vanished and runActive stayed true,
             // refusing every later run until the app was restarted.
-            await panel.Log($"⚠ Collection '{collection.Name}' stopped unexpectedly — {ex.Message}");
-            if (currentRun != null) runs.CompleteRun(currentRun.RunId, false, $"Stopped unexpectedly: {ex.Message}");
+            await panel.Log($"⚠ Collection '{collection.Name}' stopped unexpectedly — {masked.Redact(ex.Message)}");
+            if (currentRun != null) runs.CompleteRun(currentRun.RunId, false, masked.Redact($"Stopped unexpectedly: {ex.Message}"));
         }
         finally
         {
@@ -730,10 +736,12 @@ public sealed class AutomationController
         var globalSettings = settingsStore.Load();
         var collectionSettings = store.GetCollection(task.CollectionId)?.Settings;
         var (taskInputs, inputNotes) = TaskPipeline.Resolve(task, carried ?? new TaskPipeline.Carried(), null);
+        masked.Learn(task, taskInputs);
         var options = new ReplayOptions
         {
             Control = replayControl,
             Inputs = taskInputs,
+            Masked = masked,
             AllowLlmRepair = allowRepair,
             PauseBeforeStepId = gap?.PauseBeforeStepId,
             // Parking exists to give the browser back during a long wait. This window
@@ -751,7 +759,7 @@ public sealed class AutomationController
                 return allowRepair ? resolved with { AllowLlmRepair = true } : resolved;
             },
         };
-        var runLog = new RunLogWriter(task.Name);
+        var runLog = new RunLogWriter(task.Name, masked: masked);
         // A collection run already opened a record; a lone task opens its own and closes it below.
         var ownsRun = currentRun == null;
         var run = currentRun ?? runs.CreateRun(RunTargetKind.Task, task.CollectionId, task.Name);
@@ -771,7 +779,7 @@ public sealed class AutomationController
         {
             await foreach (var evt in engine.RunAsync(task, options, surface, replayCts.Token))
             {
-                var line = FormatStepEvent(evt);
+                var line = masked.Redact(FormatStepEvent(evt));
                 runLog.WriteLine(line);
                 runs.AppendEvent(run.RunId, task.Id, new { kind = evt.GetType().Name, detail = line });
                 await panel.Log(line);
@@ -818,7 +826,7 @@ public sealed class AutomationController
         catch (Exception ex)
         {
             runLog.WriteLine($"Unexpected failure — {ex.Message}");
-            await panel.Log($"⚠ Unexpected failure — {ex.Message}");
+            await panel.Log($"⚠ Unexpected failure — {masked.Redact(ex.Message)}");
         }
 
         // Guarded like the self-heal save below: a store failure here used to escape past the

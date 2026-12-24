@@ -80,6 +80,7 @@ public static class TaskPipeline
             ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, string>(supplied, StringComparer.OrdinalIgnoreCase);
         var notes = new List<string>();
+        var secret = MaskedFields.SecretInputs(task);
 
         foreach (var input in task.Inputs)
         {
@@ -95,7 +96,8 @@ public static class TaskPipeline
             {
                 inputs[input.Name] = value;
                 notes.Add($"'{input.Name}' ← {Describe(from)} = " +
-                          (carried.IsMasked(from.TaskId, from.OutputName) ? ReplayEngine.Redacted : Quote(value)));
+                          (secret.Contains(input.Name) || carried.IsMasked(from.TaskId, from.OutputName)
+                              ? ReplayEngine.Redacted : Quote(value)));
             }
             else if (carried.Has(from.TaskId))
             {

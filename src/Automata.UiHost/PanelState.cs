@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Automata.Contract;
@@ -31,6 +32,7 @@ public sealed class PanelState(
     private bool running;
     private string? pausedStepId;
     private bool recordingActive;
+    private readonly AsyncLocal<StrongBox<string?>?> scheduleError = new();
 
     /// <summary>The paths that have a value before the controller has said anything.</summary>
     public void PublishIdle()
@@ -141,8 +143,19 @@ public sealed class PanelState(
     public void Drafting() =>
         state.Update<FlowState>(AutomataStatePaths.Flow, flow => new FlowState(true, flow?.Draft));
 
-    /// <summary>The draft was saved, so there is none any more.</summary>
-    public void DraftGone() => state.Set(AutomataStatePaths.Flow, new FlowState(false, null));
+    /// <summary>The draft was saved, so there is none any more; one being written goes on.</summary>
+    public void DraftGone() =>
+        state.Update<FlowState>(AutomataStatePaths.Flow, flow => new FlowState(flow?.Drafting ?? false, null));
+
+    /// <summary>Why <paramref name="save"/> refused a schedule entry; null when it didn't. The controller says it only
+    /// beside the schedule it pushes, and the schedule's state path has no place for it.</summary>
+    public async Task<string?> ScheduleErrorOf(Func<Task> save)
+    {
+        var error = new StrongBox<string?>();
+        scheduleError.Value = error;
+        await save();
+        return error.Value;
+    }
 
     // ---- data ----
 
@@ -188,6 +201,7 @@ public sealed class PanelState(
 
             case "onSchedule":
                 state.Set(AutomataStatePaths.Schedule, Clean<ScheduleState>(json));
+                if (scheduleError.Value is { } error) error.Value = Clean<SchedulePush>(json).Error;
                 break;
 
             case "onRuns":
@@ -265,6 +279,7 @@ public sealed class PanelState(
     private sealed record TaskPush(TaskDefinition Task);
     private sealed record GapPush(string TaskId, string? ParentStepId, int Index, List<Step> Steps);
     private sealed record StepPush(string StepId, StepRunStatus Status, string? Message = null);
+    private sealed record SchedulePush(string? Error = null);
     private sealed record SettingsPush(
         string Provider, bool AnyConfigured, AutomataTheme Theme, long BorderRadius, bool PanelDetached,
         EngineFloor EngineFloor, EngineSettings? EngineDefaults = null);

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.RegularExpressions;
+using Automata.Core.Automation;
 using Automata.Core.Automation.Logging;
 using NUnit.Framework;
 
@@ -35,6 +36,17 @@ public class RunLogWriterTests
         Assert.That(content, Does.Contain("run finished"));
         Assert.That(Regex.Matches(content, @"^\[\d{2}:\d{2}:\d{2}\]", RegexOptions.Multiline).Count,
             Is.EqualTo(3)); // header + 2 lines
+    }
+
+    [Test]
+    public void WhatAMaskedStepTypes_IsNeverWritten()
+    {
+        var masked = new MaskedText();
+        var writer = new RunLogWriter("Task", root, masked);
+        masked.Learn(["hunter2-made-up"]);
+        writer.WriteLine("→ Type 'hunter2-made-up' into Password");
+        Assert.That(File.ReadAllText(writer.FilePath),
+            Does.Contain($"→ Type '{MaskedText.Placeholder}' into Password").And.Not.Contain("hunter2"));
     }
 
     [Test]

@@ -1,12 +1,12 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Automata.Core.Automation.Model;
 
-namespace Automata.UiHost;
+namespace Automata.Core.Automation;
 
 /// <summary>
-/// The second guard on masked steps, behind <see cref="TaskConverter"/>: it knows what they type, and takes it out of
-/// any text the host is about to send or log, wherever that text came from.
+/// Knows what masked steps type, and takes it out of any text about to be shown or logged, wherever that text came from.
 /// </summary>
 public sealed class MaskedText
 {
@@ -24,11 +24,21 @@ public sealed class MaskedText
     private readonly Lock gate = new();
     private readonly HashSet<string> secrets = new(StringComparer.Ordinal);
 
-    public void Learn(IEnumerable<string> texts)
+    public void Learn(IEnumerable<string?> texts)
     {
         lock (gate)
             foreach (var text in texts)
                 if (!string.IsNullOrWhiteSpace(text)) secrets.Add(text);
+    }
+
+    /// <summary>Learns what the task's masked steps type, with the inputs they take it from.</summary>
+    /// <param name="supplied">The values the task is run with; an input's default is learned either way.</param>
+    public void Learn(TaskDefinition task, IReadOnlyDictionary<string, string>? supplied = null)
+    {
+        Learn(Step.Flatten(task.Steps).Where(s => s.Masked).SelectMany(MaskedFields.Secrets));
+        var names = MaskedFields.SecretInputs(task);
+        Learn(task.Inputs.Where(i => names.Contains(i.Name)).Select(i => i.Default));
+        Learn((supplied ?? new Dictionary<string, string>()).Where(i => names.Contains(i.Key)).Select(i => i.Value));
     }
 
     public string Redact(string text)

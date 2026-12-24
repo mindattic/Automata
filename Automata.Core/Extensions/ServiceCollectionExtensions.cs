@@ -139,6 +139,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<DatasetStore>(),
             sp.GetRequiredService<ILogger<WorkflowEngine>>()));
 
+        services.AddSingleton<MaskedText>();
+
         // The panel's controller and free-text AI run. Both need the AutomationHost an app with a
         // panel registers; as factories they ask for it only when resolved, so an app without a
         // panel can still call this method.

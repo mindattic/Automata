@@ -101,6 +101,19 @@ public sealed partial class WorkflowEngine
         [EnumeratorCancellation] CancellationToken ct = default,
         ParkCheckpoint? resume = null)
     {
+        options.Masked.Learn(task, options.Inputs);
+        options.Masked.Learn(task, resume?.Inputs);
+        await foreach (var evt in WalkAsync(task, options, browser, resume, ct))
+            yield return ReplayEngine.Clean(evt, options.Masked);
+    }
+
+    private async IAsyncEnumerable<StepEvent> WalkAsync(
+        TaskDefinition task,
+        ReplayOptions options,
+        IBrowserSurface browser,
+        ParkCheckpoint? resume,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
         var scope = new RunScope(options, browser);
         yield return new StepEvent.RunStarted(task.Id, task.Name);
         var state = new ReplayRunState();
@@ -589,6 +602,8 @@ public sealed partial class WorkflowEngine
                     }
                     supplied[name] = value ?? "";
                 }
+                if (step.Masked) scope.Options.Masked.Learn(supplied.Values);
+                scope.Options.Masked.Learn(target, supplied);
 
                 // Asked for explicitly, never assumed: a called task normally belongs in its
                 // caller's context, and navigating first would throw away the page the caller
@@ -695,6 +710,7 @@ public sealed partial class WorkflowEngine
                     }
                     row[column] = value ?? "";
                 }
+                if (step.Masked) scope.Options.Masked.Learn(row.Values);
 
                 // The claim is made inside the dataset's write lock, not here, so two rows
                 // finishing at once cannot both be told they are the first writer of the run.
@@ -905,7 +921,8 @@ public sealed partial class WorkflowEngine
         Step step, RunScope scope, ReplayRunState state, string message)
     {
         if (step.Masked) message = ReplayEngine.WithheldFailure(step);
-        log.LogWarning("Step {Label} failed: {Message}", step.Label, message);
+        var masked = scope.Options.Masked;
+        log.LogWarning("Step {Label} failed: {Message}", masked.Redact(step.Label), masked.Redact(message));
         yield return new StepEvent.StepCompleted(step.Id, StepStatus.Failed, message, null);
         state.LastStatus = StepStatus.Failed;
         state.Failed = true;

@@ -11,7 +11,7 @@ import { defineContract, t } from "@mindattic/electron-bridge/contract";
 // failure is a line in the log, as in the WPF panel, except where a result carries an `error` to show in place.
 //
 // No state, event or result carries a secret. API keys stay in MindAttic Vault: only anyKeyConfigured crosses. What a
-// masked step types is held back too: see TaskStep.withheld.
+// masked step types is held back too: see TaskStep.withheld and TaskInputField.withheld.
 
 /** Importing or exporting a whole workspace, or rewriting the examples, can outlast the default timeout. */
 const FILE_TIMEOUT_MS = 120_000;
@@ -266,6 +266,11 @@ const Task = t
           name: t.string(),
           description: t.optional(t.string()),
           default: t.optional(t.string()),
+          withheld: t
+            .optional(t.array(t.string()))
+            .describe(
+              "['default'] when a masked step takes its value from this input and its default is set but not sent. In automata.task.save, listed keeps the default the host has stored, also under a new name when it is the only withheld input renamed; not listed, it becomes what was sent. Listed on an input that no masked step takes its value from any more, it is cleared, so unmasking never shows it.",
+            ),
           from: t.optional(
             t
               .object({ taskId: t.string(), taskName: t.optional(t.string()), outputName: t.string() })
@@ -472,7 +477,7 @@ export default defineContract({
       params: t.object({ task: Task }),
       result: Done,
       description:
-        "Replaces the whole task; what the store made of it comes back in automata.collections (was saveTask). See TaskStep.withheld for masked steps.",
+        "Replaces the whole task; what the store made of it comes back in automata.collections (was saveTask). See TaskStep.withheld and TaskInputField.withheld for masked steps.",
     },
     "automata.task.rename": {
       params: t.object({ taskId: t.string(), name: t.string() }),
@@ -651,7 +656,9 @@ export default defineContract({
         collectionId: t.nullable(t.string()),
         taskId: t.nullable(t.string()),
       }),
-      result: t.object({ fileName: t.string() }),
+      result: t.object({
+        fileName: t.nullable(t.string()).describe("Null when there is nothing to export: show no dialog, the log says why."),
+      }),
       description:
         "The file name the save dialog starts with: a collection's, a task's, or the workspace's when both are null.",
     },

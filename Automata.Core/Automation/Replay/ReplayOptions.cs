@@ -73,6 +73,9 @@ public sealed class ReplayOptions
 
     public ReplayControl Control { get; init; } = new();
 
+    /// <summary>What masked steps type. The run adds what it finds they do, and takes it out of its events and log.</summary>
+    public MaskedText Masked { get; init; } = new();
+
     /// <summary>
     /// Whether a wait longer than its <see cref="WaitSpec.ParkAfterMs"/> may checkpoint the run and
     /// let its browser go, to be resumed by a later scheduler tick.

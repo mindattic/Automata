@@ -62,7 +62,7 @@ public class ReplayEngine
 
     /// <summary>What a masked step reports instead of its value. Total withholding, not a scrub:
     /// a partial scrub that misses one interpolation is worse than a generic message.</summary>
-    internal const string Redacted = "••••••";
+    internal const string Redacted = MaskedText.Placeholder;
 
     /// <summary>What a masked step's failure says.</summary>
     internal static string WithheldFailure(Step step) =>
@@ -78,11 +78,37 @@ public class ReplayEngine
             }
             : evt;
 
+    /// <summary>The event with what masked steps type taken out of its words. Values it hands on are left as they are.</summary>
+    internal static StepEvent Clean(StepEvent evt, MaskedText masked) => evt switch
+    {
+        StepEvent.StepStarted e => e with { Label = masked.Redact(e.Label) },
+        StepEvent.StepPaused e => e with { Label = masked.Redact(e.Label) },
+        StepEvent.StepCompleted { Message: { } message } e => e with { Message = masked.Redact(message) },
+        StepEvent.Log e => e with { Message = masked.Redact(e.Message) },
+        StepEvent.RunCompleted e => e with { Summary = masked.Redact(e.Summary) },
+        StepEvent.RunParked e => e with
+        {
+            Checkpoint = e.Checkpoint with { StepLabel = masked.Redact(e.Checkpoint.StepLabel) },
+        },
+        _ => evt,
+    };
+
     public async IAsyncEnumerable<StepEvent> RunAsync(
         TaskDefinition task,
         ReplayOptions options,
         IBrowserSurface browser,
         [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        options.Masked.Learn(task, options.Inputs);
+        await foreach (var evt in ReplayAsync(task, options, browser, ct))
+            yield return Clean(evt, options.Masked);
+    }
+
+    private async IAsyncEnumerable<StepEvent> ReplayAsync(
+        TaskDefinition task,
+        ReplayOptions options,
+        IBrowserSurface browser,
+        [EnumeratorCancellation] CancellationToken ct)
     {
         yield return new StepEvent.RunStarted(task.Id, task.Name);
         var state = new ReplayRunState();
@@ -174,6 +200,9 @@ public class ReplayEngine
             yield break;
         }
 
+        // What it types may come from another step, a row or a variable, which no stored field shows.
+        if (step.Masked) options.Masked.Learn([value, url]);
+
         StepStatus status;
         string? message;
         string? extracted;
@@ -211,6 +240,7 @@ public class ReplayEngine
 
         if (step.Masked)
         {
+            if (step.Action == StepAction.ExtractText) options.Masked.Learn([extracted]);
             if (extracted != null) extracted = Redacted;
             // The manual-repair notice quotes nothing from the step, so it survives the redaction —
             // it is the one thing the person needs to know to fix it.
@@ -226,7 +256,8 @@ public class ReplayEngine
 
         if (status == StepStatus.Failed)
         {
-            log.LogWarning("Step {Label} failed: {Message}", step.Label, message);
+            log.LogWarning("Step {Label} failed: {Message}",
+                options.Masked.Redact(step.Label), options.Masked.Redact(message ?? ""));
             state.Failed = true;
             // A failed step's own children never run — its post-condition did not hold, so its
             // substeps have no footing. ContinueOnStepError only decides whether its SIBLINGS do.
@@ -347,8 +378,9 @@ public class ReplayEngine
                 // (and the label/hints around it) to a third-party LLM. Refuse rather than leak.
                 if (step.Masked)
                     return (StepStatus.Failed, $"{reason}; {MaskedNeedsManualRepair}", null);
-                log.LogInformation("Step '{Label}' unresolvable ({Reason}) — attempting LLM repair", step.Label, reason);
-                if (await TryLlmRepairAsync(step, value, browser, ct))
+                log.LogInformation("Step '{Label}' unresolvable ({Reason}) — attempting LLM repair",
+                    options.Masked.Redact(step.Label), reason);
+                if (await TryLlmRepairAsync(step, value, options.Masked, browser, ct))
                     return (StepStatus.Passed,
                         $"{reason} — completed via LLM repair; consider re-recording this step", null);
                 return (StepStatus.Failed, $"{reason}; LLM repair also failed", null);
@@ -513,7 +545,8 @@ public class ReplayEngine
 
     /// <summary>True when the LLM loop performed at least one successful tool action and
     /// reported no errors — the closest verifiable proxy for "the step got done".</summary>
-    private async Task<bool> TryLlmRepairAsync(Step step, string? value, IBrowserSurface browser, CancellationToken ct)
+    private async Task<bool> TryLlmRepairAsync(
+        Step step, string? value, MaskedText masked, IBrowserSurface browser, CancellationToken ct)
     {
         var hints = new List<string>();
         if (step.Target?.NearbyLabelText != null) hints.Add($"its label reads \"{step.Target.NearbyLabelText}\"");
@@ -542,17 +575,17 @@ public class ReplayEngine
                         break;
                     case OperatorEvent.Error e:
                         fatalError = true;
-                        log.LogWarning("LLM repair error: {Message}", e.Message);
+                        log.LogWarning("LLM repair error: {Message}", masked.Redact(e.Message));
                         break;
                     case OperatorEvent.AssistantText t:
-                        log.LogInformation("LLM repair: {Text}", t.Text);
+                        log.LogInformation("LLM repair: {Text}", masked.Redact(t.Text));
                         break;
                 }
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            log.LogWarning(ex, "LLM repair threw");
+            log.LogWarning("LLM repair threw: {Failure}", masked.Redact(ex.ToString()));
             return false;
         }
         return anyToolSucceeded && !fatalError;

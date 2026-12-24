@@ -198,10 +198,11 @@ public sealed class RunnerCliDispatcher
         CancellationToken ct,
         IReadOnlyDictionary<string, string>? inputs = null)
     {
+        var masked = new MaskedText();
         try
         {
             return await RunTaskListCoreAsync(
-                run, kind, targetName, tasks, alreadyPassed, totalTasks, resumeFirst, resumeCount, ct, inputs);
+                run, kind, targetName, tasks, alreadyPassed, totalTasks, resumeFirst, resumeCount, masked, ct, inputs);
         }
         catch (Exception ex)
         {
@@ -210,7 +211,7 @@ public sealed class RunnerCliDispatcher
             try
             {
                 runs.CompleteRun(run.RunId, false,
-                    ex is OperationCanceledException ? "cancelled" : $"faulted: {ex.Message}");
+                    ex is OperationCanceledException ? "cancelled" : masked.Redact($"faulted: {ex.Message}"));
             }
             catch (Exception) { /* the original exception is the one worth reporting */ }
             throw;
@@ -226,6 +227,7 @@ public sealed class RunnerCliDispatcher
         int totalTasks,
         ParkCheckpoint? resumeFirst,
         int resumeCount,
+        MaskedText masked,
         CancellationToken ct,
         IReadOnlyDictionary<string, string>? inputs)
     {
@@ -263,6 +265,7 @@ public sealed class RunnerCliDispatcher
                 // would park until a moment the tick never agrees has arrived.
                 Clock = () => clock.UtcNow,
                 Inputs = taskInputs,
+                Masked = masked,
             };
 
             output.WriteLine($"  {task.Name}…");
@@ -284,7 +287,7 @@ public sealed class RunnerCliDispatcher
             await foreach (var evt in engine.RunAsync(
                 task, options, surface, ct, index == 0 ? resumeFirst : null))
             {
-                runs.AppendEvent(run.RunId, task.Id, new { kind = evt.GetType().Name, detail = evt.ToString() });
+                runs.AppendEvent(run.RunId, task.Id, new { kind = evt.GetType().Name, detail = masked.Redact(evt.ToString() ?? "") });
                 switch (evt)
                 {
                     case StepEvent.StepCompleted done:

@@ -57,10 +57,12 @@ public sealed record TaskOutputSource(
     [property: JsonPropertyName("outputName")] string OutputName,
     [property: JsonPropertyName("taskName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TaskName = null);
 
+/// <param name="Withheld">['default'] when a masked step takes its value from this input and its default is set but not sent. In automata.task.save, listed keeps the default the host has stored, also under a new name when it is the only withheld input renamed; not listed, it becomes what was sent. Listed on an input that no masked step takes its value from any more, it is cleared, so unmasking never shows it.</param>
 public sealed record TaskInputField(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("description"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null,
     [property: JsonPropertyName("default"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Default = null,
+    [property: JsonPropertyName("withheld"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Withheld = null,
     [property: JsonPropertyName("from"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TaskOutputSource? From = null);
 
 public sealed record TaskOutputField(
@@ -440,8 +442,9 @@ public sealed record AutomataArchiveSuggestNameParams(
     [property: JsonPropertyName("collectionId")] string? CollectionId,
     [property: JsonPropertyName("taskId")] string? TaskId);
 
+/// <param name="FileName">Null when there is nothing to export: show no dialog, the log says why.</param>
 public sealed record AutomataArchiveSuggestNameResult(
-    [property: JsonPropertyName("fileName")] string FileName);
+    [property: JsonPropertyName("fileName")] string? FileName);
 
 /// <param name="CollectionId">Set this or taskId.</param>
 /// <param name="Path">Its extension is the format: .automata.zip, .automata.json, or .json for a Chrome Recorder flow (a task only).</param>

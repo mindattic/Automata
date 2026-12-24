@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Automata.Contract;
+using Automata.Core.Automation;
 using Automata.Core.Automation.Model;
 
 namespace Automata.UiHost.Tests;
@@ -174,6 +175,65 @@ public class TaskConverterTests
         AssertNoSecret(JsonSerializer.Serialize(recorded));
         var saved = tasks.ToCore(tasks.ToContract(Task()) with { Steps = recorded }, Task());
         Assert.That(saved.Steps[0].Value, Is.EqualTo(Secret));
+    }
+
+    /// <summary>A masked step that types the input "pass", whose default is the secret, and an input that is no secret.</summary>
+    private static TaskDefinition WithSecretInput()
+    {
+        var step = Password(null);
+        step.Label = $"Type '{Secret}' into Password";
+        step.Bindings = new() { ["Value"] = new BindingRef { Kind = BindingKind.TaskInput, ParameterName = "Pass" } };
+        var task = Task(step);
+        task.Inputs =
+        [
+            new TaskInput { Name = "user", Default = "ryan" },
+            new TaskInput { Name = "pass", Default = Secret, Description = $"not '{Secret}' for long" },
+        ];
+        return task;
+    }
+
+    [Test]
+    public void AnInputAMaskedStepTypes_HasItsDefaultWithheld_AndKeptOnSave()
+    {
+        var task = WithSecretInput();
+        var sent = tasks.ToContract(task);
+        AssertNoSecret(JsonSerializer.Serialize(sent));
+        AssertNoSecret(JsonSerializer.Serialize(tasks.Feature(new Collection { Name = "Home" }, task)));
+        AssertNoSecret(masked.Redact(Secret));
+        Assert.That(sent.Inputs[0], Is.EqualTo(new TaskInputField("user", Default: "ryan")));
+        Assert.That(sent.Inputs[1].Withheld, Is.EqualTo(new[] { "default" }));
+
+        var saved = tasks.ToCore(sent, task);
+        Assert.That(saved.Inputs.Select(i => i.Default), Is.EqualTo(new[] { "ryan", Secret }));
+        Assert.That(task.Inputs[1].Default, Is.EqualTo(Secret), "The stored task itself must not be blanked.");
+    }
+
+    [Test]
+    public void AnInputNoMaskedStepTypesAnyMore_IsCleared()
+    {
+        var task = WithSecretInput();
+        var sent = tasks.ToContract(task);
+        var unmasked = tasks.ToCore(sent with { Steps = [sent.Steps[0] with { Masked = false }] }, task);
+        var unbound = tasks.ToCore(sent with { Steps = [sent.Steps[0] with { Bindings = null }] }, task);
+        Assert.That((unmasked.Inputs[1].Default, unbound.Inputs[1].Default), Is.EqualTo(((string?)null, (string?)null)));
+        AssertNoSecret(JsonSerializer.Serialize(tasks.ToContract(unmasked)));
+    }
+
+    [Test]
+    public void AWithheldDefault_IsReplacedWhenNoLongerListed_AndFollowsARename()
+    {
+        var task = WithSecretInput();
+        var sent = tasks.ToContract(task);
+        AutomationTask Second(TaskInputField input) => sent with { Inputs = [sent.Inputs[0], input] };
+        Assert.That(tasks.ToCore(Second(new("pass", Default: "a new one")), task).Inputs[1].Default, Is.EqualTo("a new one"));
+        Assert.That(tasks.ToCore(Second(new("pass")), task).Inputs[1].Default, Is.Null);
+
+        var binding = sent.Steps[0].Bindings!["Value"] with { ParameterName = "pin" };
+        var renamed = Second(sent.Inputs[1] with { Name = "pin" }) with
+        {
+            Steps = [sent.Steps[0] with { Bindings = new Dictionary<string, Binding> { ["Value"] = binding } }],
+        };
+        Assert.That(tasks.ToCore(renamed, task).Inputs[1].Default, Is.EqualTo(Secret));
     }
 
     [Test]

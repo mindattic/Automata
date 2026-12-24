@@ -43,7 +43,7 @@ public interface IAutomataMethods
     [HostMethod(AutomataMethodNames.TaskCreate)]
     Task<Done> TaskCreateAsync(AutomataTaskCreateParams parameters, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the whole task; what the store made of it comes back in automata.collections (was saveTask). See TaskStep.withheld for masked steps.</summary>
+    /// <summary>Replaces the whole task; what the store made of it comes back in automata.collections (was saveTask). See TaskStep.withheld and TaskInputField.withheld for masked steps.</summary>
     [HostMethod(AutomataMethodNames.TaskSave)]
     Task<Done> TaskSaveAsync(AutomataTaskSaveParams parameters, CancellationToken cancellationToken);
 

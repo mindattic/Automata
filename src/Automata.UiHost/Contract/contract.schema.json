@@ -216,7 +216,7 @@
       }
     },
     "automata.task.save": {
-      "description": "Replaces the whole task; what the store made of it comes back in automata.collections (was saveTask). See TaskStep.withheld for masked steps.",
+      "description": "Replaces the whole task; what the store made of it comes back in automata.collections (was saveTask). See TaskStep.withheld and TaskInputField.withheld for masked steps.",
       "params": {
         "type": "object",
         "properties": {
@@ -254,6 +254,13 @@
                     },
                     "default": {
                       "type": "string"
+                    },
+                    "withheld": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "['default'] when a masked step takes its value from this input and its default is set but not sent. In automata.task.save, listed keeps the default the host has stored, also under a new name when it is the only withheld input renamed; not listed, it becomes what was sent. Listed on an input that no masked step takes its value from any more, it is cleared, so unmasking never shows it."
                     },
                     "from": {
                       "type": "object",
@@ -2076,7 +2083,15 @@
         "type": "object",
         "properties": {
           "fileName": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there is nothing to export: show no dialog, the log says why."
           }
         },
         "required": [
@@ -2515,6 +2530,13 @@
                           },
                           "default": {
                             "type": "string"
+                          },
+                          "withheld": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "['default'] when a masked step takes its value from this input and its default is set but not sent. In automata.task.save, listed keeps the default the host has stored, also under a new name when it is the only withheld input renamed; not listed, it becomes what was sent. Listed on an input that no masked step takes its value from any more, it is cleared, so unmasking never shows it."
                           },
                           "from": {
                             "type": "object",

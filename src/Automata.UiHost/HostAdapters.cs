@@ -17,11 +17,19 @@ internal sealed class ShellActions : IShellActions
         Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
 }
 
-/// <summary>The renderer shows the file dialogs and sends the paths chosen, so the host never asks: every question is
-/// answered as if cancelled until the archive and dataset methods hand their paths in (AUT-T122).</summary>
-internal sealed class NoFilePicker : IFilePicker
+/// <summary>Answers the controller's file questions with the paths the person chose in the renderer's dialog. A question
+/// nobody chose a path for is answered as if cancelled.</summary>
+public sealed class ChosenPaths : IFilePicker
 {
-    public Task<PickedFiles?> SaveAsync(FilePickerRequest request) => Task.FromResult<PickedFiles?>(null);
+    private readonly AsyncLocal<IReadOnlyList<string>?> chosen = new();
 
-    public Task<PickedFiles?> OpenAsync(FilePickerRequest request) => Task.FromResult<PickedFiles?>(null);
+    /// <summary>For the rest of the calling async method only, so two calls at once keep their own.</summary>
+    public void Choose(IReadOnlyList<string> paths) => chosen.Value = paths;
+
+    public Task<PickedFiles?> SaveAsync(FilePickerRequest request) => Answer();
+
+    public Task<PickedFiles?> OpenAsync(FilePickerRequest request) => Answer();
+
+    private Task<PickedFiles?> Answer() =>
+        Task.FromResult(chosen.Value is { Count: > 0 } paths ? new PickedFiles(paths) : null);
 }

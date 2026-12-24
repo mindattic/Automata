@@ -1,10 +1,13 @@
 using System.IO;
+using Automata.Core.Automation;
 using Automata.Core.Automation.Data;
 using Automata.Core.Automation.Execution;
 using Automata.Core.Automation.Model;
 using Automata.Core.Automation.Replay;
+using Automata.Core.Automation.Settings;
 using Automata.Core.Automation.Storage;
 using Automata.Tests.Fakes;
+using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 using AutoWebNav;
 
@@ -76,6 +79,56 @@ public class WorkflowEngineTests
 
     private static List<string> NavigatedUrls(FakeBrowserSurface browser) =>
         browser.Calls.Where(c => c.Method == "Navigate").Select(c => c.Args).ToList();
+
+    private sealed class Lines<T> : ILogger<T>
+    {
+        public List<string> Written { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? ex, Func<TState, Exception?, string> format) =>
+            Written.Add(format(state, ex));
+    }
+
+    /// <summary>A label written before the step was masked still holds what it types, here an input's value.</summary>
+    [Test]
+    public async Task AMaskedStepsLabel_LosesTheSecretInEveryEventAndLogLine()
+    {
+        const string secret = "s3cret-made-up";
+        var engineLog = new Lines<WorkflowEngine>();
+        var replayLog = new Lines<ReplayEngine>();
+        var engine = new WorkflowEngine(
+            new ReplayEngine(new FingerprintResolver { PollIntervalMs = 10 }, log: replayLog), collections, datasets, engineLog);
+        Dictionary<string, BindingRef> Typed() => new()
+        {
+            ["Value"] = new() { Kind = BindingKind.TaskInput, ParameterName = "pass" },
+        };
+        var task = new TaskDefinition
+        {
+            Name = "T",
+            Inputs = [new TaskInput { Name = "pass" }],
+            Steps =
+            [
+                new Step { Id = "type", Action = StepAction.TypeText, Label = $"Type '{secret}'", Masked = true, Bindings = Typed() },
+                new Step { Id = "write", Action = StepAction.WriteDataset, Label = $"Keep {secret}", Masked = true, Bindings = Typed() },
+            ],
+        };
+        var options = new ReplayOptions
+        {
+            Inputs = new Dictionary<string, string> { ["pass"] = secret },
+            ResolveForStep = _ => EngineSettingsResolver.Floor() with { ContinueOnStepError = true },
+        };
+
+        var events = new List<StepEvent>();
+        await foreach (var evt in engine.RunAsync(task, options, Browser())) events.Add(evt);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(events.OfType<StepEvent.StepStarted>().First().Label, Is.EqualTo($"Type '{MaskedText.Placeholder}'"));
+            Assert.That(string.Join("\n", events), Does.Not.Contain(secret));
+            Assert.That((replayLog.Written.Count, engineLog.Written.Count), Is.EqualTo((1, 1)));
+            Assert.That(string.Join("\n", replayLog.Written.Concat(engineLog.Written)), Does.Not.Contain(secret));
+        });
+    }
 
     // ---- if ------------------------------------------------------------------------------------
 
