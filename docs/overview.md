@@ -300,13 +300,13 @@ dotnet test Automata.Tests
 ### Run from source
 
 ```powershell
-.\run.ps1                        # the menu: 1) Redeploy  2) Run Debug  3) Run Release
-.\run.ps1 -Redeploy -RunRelease  # Deploy & Run (menu pick 13)
+.\run.ps1                        # the menu: [1] Run  [2] Redeploy  [3] Exit
+.\run.ps1 -Redeploy -RunRelease  # Redeploy, then Run (menu pick 21)
 .\run.ps1 -RunRelease            # Run the installed copy, no build
 .\run.ps1 -Redeploy -DryRun      # print what would be built and launched
 ```
 
-`run.ps1` (repo root) is the MindAttic standard run menu; `run.bat` beside it opens the same menu on a double-click and passes any arguments through. **Redeploy** publishes `Automata.App` and `Automata.Runner` (`automata-runner.exe`) as one Release build, flat, into the Release folder's `Automata` folder (`R:\Apps\Automata` here: self-contained single-file exes, with `wwwroot` as loose files beside them), stopping any copy running from that folder first, then runs `Automata.App.exe --write-settings-manifest` there. MindAttic.Scheduler's Automata.Tick runs `automata-runner.exe` from that folder. **Run Debug** builds Debug and starts it from the repo's bin folder (extra arguments pass through); **Run Release** starts the deployed copy as a double-click would. `dotnet run --project Automata.App` works too for a quick dev run. Deploying never touches the WebView2 profile folders under `%LocalAppData%\MindAttic\Automata\`, so site logins survive redeploys.
+`run.ps1` (repo root) is the MindAttic standard run menu; `run.bat` beside it opens the same menu on a double-click and passes any arguments through. **Redeploy** publishes `Automata.App` and `Automata.Runner` (`automata-runner.exe`) as one Release build, flat, into the Release folder's `Automata` folder (`R:\Apps\Automata` here: self-contained single-file exes, with `wwwroot` as loose files beside them), stopping any copy running from that folder first, then runs `Automata.App.exe --write-settings-manifest` there. MindAttic.Scheduler's Automata.Tick runs `automata-runner.exe` from that folder. **Run** starts the deployed copy as a double-click would. `-RunDebug`, not on the menu, builds Debug and starts it from the repo's bin folder (extra arguments pass through). `dotnet run --project Automata.App` works too for a quick dev run. Deploying never touches the WebView2 profile folders under `%LocalAppData%\MindAttic\Automata\`, so site logins survive redeploys.
 
 ### Publish a distributable build
 
