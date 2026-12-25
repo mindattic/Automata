@@ -236,6 +236,11 @@ Acceptance: every caller of the WPF app is listed in `docs/ELECTRON-PORT.md` as 
 #### Screens — AUT-T114
 Acceptance: every view of the WPF app renders in `Automata.Electron` from kit controls only, with the old
 AutomationIds kept as DOM ids.
+- **Window, toolbar and log** (story) — AUT-T124
+  Acceptance: the sidebar resizes from 340 to 720 and keeps its width; the address bar locks with the same words while
+  recording or running; the toolbar enables and disables as before; the log streams. Unlike WPF: only http and https
+  addresses open (WPF's address bar also opens `file:`, `about:` and `edge:`), Go is refused while the page is locked,
+  Cancel stops a free-text run too, and a held key or double click presses a toolbar button once.
 
 #### Desktop integration — AUT-T115
 Acceptance: `Automata.Electron.exe` takes the WPF app's command line and deep links, has a tray and shortcuts where the

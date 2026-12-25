@@ -1,4 +1,4 @@
-import { createApp, TOUR_SWITCH } from "@mindattic/electron-main";
+import { createApp, MAIN_WINDOW_KEY, TOUR_SWITCH, WindowStateStore } from "@mindattic/electron-main";
 import { TARGET_BROWSER } from "../targetView";
 import { chooseDebugPort } from "./debugPort";
 import { announceTarget, zoomTarget } from "./targetPage";
@@ -11,7 +11,7 @@ const starting = createApp({
   name: "automata",
   title: "Automata",
   bridgeRole: "electron",
-  window: { width: 1400, height: 1000 },
+  window: { width: 1400, height: 1000, minWidth: 900, minHeight: 600 },
   backend: {
     appName: "Automata",
     devPath: "../Automata.UiHost/bin/Debug/net10.0/Automata.UiHost.exe",
@@ -25,5 +25,8 @@ const starting = createApp({
 });
 
 void starting.then((kit) => {
-  if (kit?.backend) announceTarget(kit, kit.backend);
+  if (!kit) return;
+  if (kit.backend) announceTarget(kit, kit.backend);
+  // The first start opens at the screen's top left, as the WPF window; later ones where the window was last.
+  if (kit.launch.info.tour || !new WindowStateStore().get(MAIN_WINDOW_KEY)) kit.mainWindow?.setPosition(0, 0);
 });

@@ -169,6 +169,78 @@ public class AiRunServiceTests
     }
 
     [Test]
+    public async Task AStep_WhosePageIsLost_FailsWithTheReason()
+    {
+        surface!.DefaultEvalResponse = _ => throw new InvalidOperationException("The page has closed.");
+        await Send("runTask", new JsonObject { ["taskId"] = SaveTask(pause: false).Id });
+        await Until(() => panel.RunStates.Contains(false), "the run ends");
+
+        var last = JsonNode.Parse(panel.Steps.Last())!;
+        Assert.That((string?)last["status"], Is.EqualTo("failed"));
+        Assert.That((string?)last["message"], Does.Contain("The page has closed."));
+    }
+
+    [Test]
+    public async Task AStep_CancelledBeforeItFinished_IsNoLongerPaused()
+    {
+        await Send("runTask", new JsonObject { ["taskId"] = SaveTask(pause: true).Id });
+        await Until(() => panel.Pushed.Contains("onPaused"), "the replay pauses");
+        await Send("cancelRun");
+        await Until(() => panel.RunStates.Contains(false), "the run ends");
+        Assert.That((string?)JsonNode.Parse(panel.Steps.Last())!["status"], Is.EqualTo("skipped"));
+    }
+
+    [Test]
+    public async Task ASecondContinue_DoesNotReleaseTheNextPause()
+    {
+        await Send("runTask", new JsonObject { ["taskId"] = SaveTask(pause: true, steps: 2).Id });
+        await Until(() => panel.Pushed.Count(p => p == "onPaused") == 1, "the first pause");
+        await Send("continueRun");
+        await Send("continueRun");
+        await Until(() => panel.Pushed.Count(p => p == "onPaused") == 2, "the second pause");
+        await Task.Delay(100);
+        Assert.That(controller.IsBusy, Is.True);
+        await Send("cancelRun");
+        await Until(() => !controller.IsBusy, "the run ends");
+    }
+
+    [Test]
+    public async Task ASecondRecordOrStop_ChangesNothing()
+    {
+        await Send("record");
+        await Send("record");
+        Assert.That(panel.Pushed.Count(p => p == "onRecordingState"), Is.EqualTo(1));
+        await Send("stopRecord");
+        await Send("stopRecord");
+        Assert.That(panel.Pushed.Count(p => p == "onRecordingState"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task ARecordingThatCannotStart_CanBeTriedAgain()
+    {
+        surface!.EvalResponses.Enqueue(_ => throw new InvalidOperationException("The page has closed."));
+        Assert.ThrowsAsync<InvalidOperationException>(() => Send("record"));
+        Assert.That(controller.IsBusy, Is.False);
+        await Send("record");
+        Assert.That(controller.IsBusy, Is.True);
+    }
+
+    private TaskDefinition SaveTask(bool pause, int steps = 1)
+    {
+        var task = new TaskDefinition
+        {
+            CollectionId = collections.CreateCollection("Steps").Id,
+            Name = "Steps",
+            Steps = [.. Enumerable.Range(1, steps).Select(i => new Step
+            {
+                Id = "s" + i, Action = StepAction.PressEnter, Label = "Step " + i, PauseForUser = pause,
+            })],
+        };
+        collections.SaveTask(task);
+        return task;
+    }
+
+    [Test]
     public async Task Run_NeedsAPageAndAnInstruction()
     {
         await aiRun.RunTaskAsync("  ");
@@ -217,11 +289,18 @@ public class AiRunServiceTests
         public ConcurrentQueue<string> Lines { get; } = new();
         public ConcurrentQueue<bool> RunStates { get; } = new();
         public ConcurrentQueue<string> Pushed { get; } = new();
+        /// <summary>Every onStepEvent, as JSON.</summary>
+        public ConcurrentQueue<string> Steps { get; } = new();
 
         public Task Log(string line) { Lines.Enqueue(line); return Task.CompletedTask; }
         public Task RunState(bool running) { RunStates.Enqueue(running); return Task.CompletedTask; }
         public Task Result(string name, string json) { Pushed.Enqueue(name); return Task.CompletedTask; }
-        public Task Event(string name, string? json = null) { Pushed.Enqueue(name); return Task.CompletedTask; }
+        public Task Event(string name, string? json = null)
+        {
+            if (name == "onStepEvent") Steps.Enqueue(json!);
+            Pushed.Enqueue(name);
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>Holds its one turn open until the test answers it or the run is cancelled.</summary>

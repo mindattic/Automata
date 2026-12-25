@@ -24,6 +24,7 @@ public sealed class PanelState(
     private static readonly JsonSerializerOptions ContractJson = new(JsonSerializerDefaults.Web);
 
     private readonly Lock gate = new();
+    private readonly string logId = Guid.NewGuid().ToString("N");
     private readonly Queue<string> lines = new();
     private long lastSequence;
     private IReadOnlyList<TaskCollection> collections = [];
@@ -56,10 +57,15 @@ public sealed class PanelState(
     {
         lock (gate)
         {
-            var stamped = $"[{DateTime.Now:HH:mm:ss}] {masked.Redact(line)}";
-            lines.Enqueue(stamped);
-            if (lines.Count > LogCapacity) lines.Dequeue();
-            events.Publish(AutomataEventNames.LogLines, new LogLines(++lastSequence, [stamped]));
+            // Redacted whole, since what is masked can hold a line break too.
+            string[] stamped = $"[{DateTime.Now:HH:mm:ss}] {masked.Redact(line)}".ReplaceLineEndings("\n").Split('\n');
+            foreach (var one in stamped)
+            {
+                lines.Enqueue(one);
+                if (lines.Count > LogCapacity) lines.Dequeue();
+            }
+            events.Publish(AutomataEventNames.LogLines, new LogLines(logId, lastSequence + 1, stamped));
+            lastSequence += stamped.Length;
         }
         return Task.CompletedTask;
     }
@@ -71,8 +77,8 @@ public sealed class PanelState(
         {
             var first = Math.Max(after, lastSequence - lines.Count) + 1;
             return first > lastSequence
-                ? new LogLines(lastSequence + 1, [])
-                : new LogLines(first, [.. lines.Skip((int)(first - (lastSequence - lines.Count) - 1))]);
+                ? new LogLines(logId, lastSequence + 1, [])
+                : new LogLines(logId, first, [.. lines.Skip((int)(first - (lastSequence - lines.Count) - 1))]);
         }
     }
 

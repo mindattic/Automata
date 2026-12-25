@@ -191,6 +191,19 @@ public class PanelStateTests
     }
 
     [Test]
+    public async Task AMessageOfSeveralLines_IsNumberedLineByLine_WithASecretOverABreakTakenOut()
+    {
+        host.Service<MaskedText>().Learn(["two\nlines"]);
+        await Panel.Log("Found 'two\nlines' here\r\nand more");
+        await Panel.Log("next");
+        var read = Panel.ReadLog(0);
+        Assert.That(read.Lines, Has.Count.EqualTo(3));
+        Assert.That(read.Lines[0], Does.EndWith($"Found '{MaskedText.Placeholder}' here"));
+        Assert.That(read.Lines[1], Is.EqualTo("and more"));
+        Assert.That(Panel.ReadLog(2), Has.Property(nameof(LogLines.FirstSequence)).EqualTo(3L).And.Property(nameof(LogLines.LogId)).EqualTo(read.LogId));
+    }
+
+    [Test]
     public async Task ASaveInVault_RepublishesTheSettings()
     {
         await host.App.StartAutomataAsync();

@@ -1,0 +1,105 @@
+/* Layout only: every look comes from the kit's controls and the --ma-* tokens. */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* Its one entry is this page: the list of pages shows only on another one (About), as the way back. Until M.COMP-T784. */
+.ma-shell__body:has(.automata-window:not([hidden] *)) > .ma-sidebar {
+  display: none;
+}
+
+.automata-window {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.automata-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ma-space-4);
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding: var(--ma-space-6);
+}
+
+.automata-panel h1,
+.automata-panel h2 {
+  margin: 0;
+  font-size: var(--ma-text-lg);
+}
+
+.automata-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--ma-space-4);
+}
+
+.automata-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ma-space-2);
+}
+
+.automata-row h1,
+.automata-row__fill {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.automata-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ma-space-2);
+}
+
+.automata-views {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.automata-log {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--ma-space-2);
+}
+
+.automata-log__lines {
+  height: 180px;
+}
+
+/* The target page is drawn over everything on its side, so toasts stay on the sidebar's until M.COMP-T784. */
+.ma-toast-host--bottom-end {
+  right: auto;
+  left: var(--ma-space-8);
+}
+
+.automata-help h3 {
+  margin: var(--ma-space-6) 0 var(--ma-space-2);
+  font-size: var(--ma-text-md);
+}
+
+.automata-help dl {
+  margin: 0;
+}
+
+.automata-help dl > div {
+  display: flex;
+  gap: var(--ma-space-4);
+}
+
+.automata-help dt {
+  flex: 0 0 11em;
+  color: var(--ma-muted);
+}
+
+.automata-help dd {
+  margin: 0;
+}

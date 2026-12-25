@@ -151,7 +151,7 @@ public class AppMethodsTests
             .And.Contain("⚠ The browser pane isn't ready yet")
             .And.Contain("⚠ Target browser pane isn't ready yet")
             .And.Contain("⚠ Collection 'gone' not found.")
-            .And.Contain("Recording stopped — nothing was captured."));
+            .And.Contain("⚠ Nothing is being recorded."));
         Assert.That(Log, Does.Not.Contain("failed:"));
         Assert.That(State<RunState>(AutomataStatePaths.Run).Running, Is.False);
     }

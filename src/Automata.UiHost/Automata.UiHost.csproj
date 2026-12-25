@@ -11,7 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MindAttic.Components.Electron.Host" Version="8.0.0" />
+    <PackageReference Include="MindAttic.Components.Electron.Host" Version="9.0.0" />
     <PackageReference Include="MindAttic.Vault" Version="7.0.0" />
   </ItemGroup>
 

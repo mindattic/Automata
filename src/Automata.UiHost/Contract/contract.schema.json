@@ -2387,6 +2387,10 @@
       "result": {
         "type": "object",
         "properties": {
+          "logId": {
+            "type": "string",
+            "description": "This run of the host: a new one numbers its lines from 1 again."
+          },
           "firstSequence": {
             "type": "integer",
             "description": "The number of lines[0]; each line after it is one higher."
@@ -2396,10 +2400,11 @@
             "items": {
               "type": "string"
             },
-            "description": "Oldest first, each stamped [HH:mm:ss]."
+            "description": "Oldest first, each one line of text; the first of a message is stamped [HH:mm:ss]."
           }
         },
         "required": [
+          "logId",
           "firstSequence",
           "lines"
         ],
@@ -5252,6 +5257,10 @@
     "automata.log.lines": {
       "type": "object",
       "properties": {
+        "logId": {
+          "type": "string",
+          "description": "This run of the host: a new one numbers its lines from 1 again."
+        },
         "firstSequence": {
           "type": "integer",
           "description": "The number of lines[0]; each line after it is one higher."
@@ -5261,10 +5270,11 @@
           "items": {
             "type": "string"
           },
-          "description": "Oldest first, each stamped [HH:mm:ss]."
+          "description": "Oldest first, each one line of text; the first of a message is stamped [HH:mm:ss]."
         }
       },
       "required": [
+        "logId",
         "firstSequence",
         "lines"
       ],

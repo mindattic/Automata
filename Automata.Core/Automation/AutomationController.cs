@@ -70,6 +70,10 @@ public sealed class AutomationController
     /// <summary>1 while a harvest pick is awaited. The page says when it was made, so one nobody asked for is not
     /// believed.</summary>
     private int pickAwaited;
+
+    /// <summary>1 while a run waits at a pause for Continue. A Continue nobody waits for would be kept, and let the
+    /// run through its next pause.</summary>
+    private int pauseAwaited;
     private CancellationTokenSource? replayCts;
     private ReplayControl? replayControl;
     private bool runActive;
@@ -386,7 +390,8 @@ public sealed class AutomationController
                 return true;
 
             case "continueRun":
-                replayControl?.Continue();
+                // Not while recording at a gap: the next step would be performed, and recorded.
+                if (!recording && Interlocked.Exchange(ref pauseAwaited, 0) == 1) replayControl?.Continue();
                 return true;
 
             case "cancelRun":
@@ -458,6 +463,14 @@ public sealed class AutomationController
 
     private async Task StartRecordingAsync()
     {
+        // The panel's button is disabled by then, but a second press can be on its way.
+        if (recording || runActive)
+        {
+            await panel.Log(recording
+                ? "⚠ Already recording — press Stop first."
+                : "⚠ A run is in progress — wait for it to finish or cancel it first.");
+            return;
+        }
         var surface = targetSurface();
         if (surface == null)
         {
@@ -480,7 +493,17 @@ public sealed class AutomationController
         if (seedNavigate && !string.IsNullOrEmpty(surface.CurrentUrl) && surface.CurrentUrl != "about:blank")
             AddRecorded(new RecorderEvent { Kind = "navigate", Url = surface.CurrentUrl, Ts = NowMs() });
 
-        await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.enable()", CancellationToken.None);
+        try
+        {
+            await surface.EvalAsync("window.__automataRecorder && window.__automataRecorder.enable()", CancellationToken.None);
+        }
+        catch
+        {
+            // Nothing is recorded, so the panel must not be told, nor the next Record refused.
+            recording = false;
+            ClearRecorded();
+            throw;
+        }
         await panel.Event("onRecordingState", "true");
         await PushRecordedPreviewAsync();
         await panel.Log(note);
@@ -523,6 +546,12 @@ public sealed class AutomationController
 
     private async Task StopRecordingAsync(JsonNode msg)
     {
+        // A second Stop while the first is saving would save the steps again.
+        if (!recording)
+        {
+            await panel.Log("⚠ Nothing is being recorded.");
+            return;
+        }
         recording = false;
         var surface = targetSurface();
         if (surface != null)
@@ -762,6 +791,7 @@ public sealed class AutomationController
 
         replayCts = new CancellationTokenSource();
         replayControl = new ReplayControl();
+        pauseAwaited = 0;
 
         // Resolve the scope chain once per run and hand the engine a per-step lookup, so a
         // timeout, retry policy or self-heal flag set on the collection, the task or one
@@ -804,6 +834,8 @@ public sealed class AutomationController
         var targetsBefore = CollectionStore.SnapshotTargets(task);
         var healed = false;
         var success = false;
+        // Started or paused and not completed yet, outermost first.
+        var openSteps = new List<string>();
 
         if (ownsLifecycle) await panel.RunState(true);
         await panel.Log($"▶ Run '{task.Name}' — log: {runLog.FilePath}");
@@ -819,9 +851,12 @@ public sealed class AutomationController
                 switch (evt)
                 {
                     case StepEvent.StepStarted s:
+                        openSteps.Remove(s.StepId);
+                        openSteps.Add(s.StepId);
                         await PushStepStatusAsync(s.StepId, "running", null);
                         break;
                     case StepEvent.StepCompleted c:
+                        openSteps.Remove(c.StepId);
                         if (c.Status == StepStatus.Healed && ownSteps.Contains(c.StepId)) healed = true;
                         if (c.Status == StepStatus.Failed)
                             MomentReached?.Invoke(new RunMoment("step-failed",
@@ -833,6 +868,8 @@ public sealed class AutomationController
                         await PushStepStatusAsync(c.StepId, c.Status.ToString().ToLowerInvariant(), c.Message);
                         break;
                     case StepEvent.StepPaused p:
+                        openSteps.Add(p.StepId);
+                        pauseAwaited = 1;
                         await PushStepStatusAsync(p.StepId, "paused", null);
                         await panel.Event("onPaused", JsonSerializer.Serialize(p.StepId));
                         if (gap is { PauseBeforeStepId: not null } g && p.StepId == g.PauseBeforeStepId)
@@ -855,11 +892,13 @@ public sealed class AutomationController
         {
             runLog.WriteLine("Cancelled.");
             await panel.Log("Run cancelled.");
+            await CloseStepsAsync("skipped", "Cancelled before it finished.");
         }
         catch (Exception ex)
         {
             runLog.WriteLine($"Unexpected failure — {ex.Message}");
             await panel.Log($"⚠ Unexpected failure — {masked.Redact(ex.Message)}");
+            await CloseStepsAsync("failed", masked.Redact(ex.Message));
         }
 
         // Guarded like the self-heal save below: a store failure here used to escape past the
@@ -928,6 +967,13 @@ public sealed class AutomationController
             await panel.Event("onRecordingState", "false");
 
         return success;
+
+        // A run that stops in the middle of a step (its page closed, say) sends no result for that step or those
+        // around it, and the panel would show them as running from then on.
+        async Task CloseStepsAsync(string status, string reason)
+        {
+            for (var i = openSteps.Count - 1; i >= 0; i--) await PushStepStatusAsync(openSteps[i], status, reason);
+        }
     }
 
     private static string FormatStepEvent(StepEvent evt) => evt switch

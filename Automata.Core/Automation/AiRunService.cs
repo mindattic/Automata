@@ -45,6 +45,11 @@ public sealed class AiRunService(
             await panel.Log("⚠ Nothing to run — type an instruction first.");
             return;
         }
+        if (runCts is not null)
+        {
+            await panel.Log("⚠ A run is already in progress — wait for it to finish or cancel it first.");
+            return;
+        }
 
         var cts = new CancellationTokenSource();
         runCts = cts;

@@ -427,8 +427,9 @@ const WindowBounds = t
 
 const LogLines = t
   .object({
+    logId: t.string().describe("This run of the host: a new one numbers its lines from 1 again."),
     firstSequence: t.integer().describe("The number of lines[0]; each line after it is one higher."),
-    lines: t.array(t.string()).describe("Oldest first, each stamped [HH:mm:ss]."),
+    lines: t.array(t.string()).describe("Oldest first, each one line of text; the first of a message is stamped [HH:mm:ss]."),
   })
   .named("LogLines");
 
