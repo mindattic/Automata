@@ -30,7 +30,7 @@ The sidebar on the left is where you build, schedule and review. The browser pan
 - Automate the websites that have no API: record the clicks once, replay them whenever you want.
 - Stop rewriting scripts every time a site changes its markup: steps remember each element eight ways and heal themselves when one stops matching.
 - Edit what you recorded instead of re-recording it: every step is a typed, editable row in a tree.
-- Run unattended: schedule collections, chain them, and let the headless runner pick them up from Windows Task Scheduler.
+- Run unattended: schedule collections, chain them, and let MindAttic.Scheduler call the headless runner to pick them up.
 - Feed tasks with data: loop over CSV or JSON rows, harvest lists off a page, and pass values from one task to the next.
 - Bring your own LLM key when you want it: draft steps from a plain-English description, or let a model rescue a step that cannot be found. Recording and replay never need one.
 
@@ -240,7 +240,7 @@ automata-runner — runs Automata tasks without the desktop app.
 
   run --task <id|name>          run one task
   run --collection <id|name>    run every task in a collection, in order
-  tick                          resume parked runs and run whatever is due (what Task Scheduler invokes)
+  tick                          resume parked runs and run whatever is due (what MindAttic.Scheduler invokes)
   status                        parked runs, then the ten most recent
 
   schedule list                 what is scheduled, and when each is next due
@@ -249,8 +249,9 @@ automata-runner — runs Automata tasks without the desktop app.
   schedule add --collection <id|name> --after <entry-id>
   schedule enable|disable|remove <entry-id>
 
-  install [--interval-minutes 5]   register the tick with Windows Task Scheduler
-  uninstall                        remove it
+  uninstall                     remove the MindAttic.Automata.Tick task an earlier version
+                                registered. Automata registers none: MindAttic.Scheduler's
+                                Automata.Tick job runs the tick
 
   run --task <id|name> [--input <name>=<value>]...
                                 supply the task's declared inputs; anything not named
@@ -268,6 +269,8 @@ automata-runner — runs Automata tasks without the desktop app.
 Exit codes: 0 success, 1 a run failed, 2 fault, 3 bad arguments.
 ```
 
+- Automata registers no scheduled task. MindAttic.Scheduler's `Automata.Tick` job runs `automata-runner tick` every five minutes and at logon; without the Scheduler, schedules fire only when something else runs the tick.
+- A machine that still has the old `\MindAttic\Automata\MindAttic.Automata.Tick` task ticks twice. `automata-runner uninstall` removes that exact task and no other (exit code 2 if it cannot, including when there is none). An even older `MindAttic.Automata.Logon` task is not touched; MindAttic.Scheduler's installer replaces both.
 - The browser needs an interactive session: WebView2 cannot render in session 0, so a scheduled task must be registered to run only when the user is logged on.
 - A wait longer than its step's park-after threshold (15 minutes by default) checkpoints the run and closes its browser rather than holding one idle; the next tick after the wait ends picks it up. Parking resets the page to the task's start URL, so a task that must keep what it did before the wait should set that threshold to 0 and hold the browser instead.
 - Acceptance profiles run against real sites, so they are never seeded on launch and never refreshed; adapt them and they stay adapted.

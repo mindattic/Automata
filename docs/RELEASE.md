@@ -18,8 +18,7 @@ web chores on sites with no API.
 - **Published means:** an internal tool in the Release folder, `R:\Apps\Automata` (`Automata.App.exe` and
   `automata-runner.exe`), deployed by `run.ps1`. Version 3.0.0, tagged `v3.0.0`.
 - **The natural stopping point:** v3 phases 1-36 are built (NEXT_STEPS.md). What is left is closing the gaps that
-  file itself lists: the demo harness has three failures, a dataset cannot be deleted from the UI, the runner still
-  registers its own Task Scheduler job although MindAttic.Scheduler now runs the tick, and no human has used it end
+  file itself lists: the demo harness has three failures, a dataset cannot be deleted from the UI, and no human has used it end
   to end. Once those close and the docs match, Automata is a complete product; new capability waits for a new
   milestone.
 

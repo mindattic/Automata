@@ -40,7 +40,7 @@ public sealed class RunnerCliDispatcher
     private readonly ScheduleStore schedule;
     private readonly ParkedRunStore parked;
     private readonly IClock clock;
-    private readonly IScheduledTaskRegistrar? registrar;
+    private readonly IOldTickTaskRemover? oldTickTask;
     private readonly DemoSeeder? demos;
 
     public RunnerCliDispatcher(
@@ -52,7 +52,7 @@ public sealed class RunnerCliDispatcher
         TextWriter output,
         ScheduleStore? schedule = null,
         IClock? clock = null,
-        IScheduledTaskRegistrar? registrar = null,
+        IOldTickTaskRemover? oldTickTask = null,
         ParkedRunStore? parked = null,
         DemoSeeder? demos = null)
     {
@@ -64,7 +64,7 @@ public sealed class RunnerCliDispatcher
         this.output = output;
         this.schedule = schedule ?? new ScheduleStore(collections.Database);
         this.clock = clock ?? new SystemClock();
-        this.registrar = registrar;
+        this.oldTickTask = oldTickTask;
         this.parked = parked ?? new ParkedRunStore(collections.Database);
         this.demos = demos;
     }
@@ -84,7 +84,6 @@ public sealed class RunnerCliDispatcher
                 "run" => await RunAsync(args, ct),
                 "tick" => await TickAsync(ct),
                 "schedule" => await ScheduleCommandAsync(args, ct),
-                "install" => await InstallAsync(args, ct),
                 "uninstall" => await UninstallAsync(ct),
                 "status" => Status(),
                 "demos" => DemosCommand(args),
@@ -489,7 +488,7 @@ public sealed class RunnerCliDispatcher
     /// One scheduler heartbeat: run whatever is due, follow whatever that starts, and write down
     /// when each entry is next expected.
     /// <para>
-    /// This is the only thing Windows Task Scheduler ever has to invoke. All the cron, interval and
+    /// This is the only thing MindAttic.Scheduler's task ever has to invoke. All the cron, interval and
     /// after-this-finishes reasoning happens here, in-process — which is what lets Automata express
     /// schedules <c>schtasks</c> has no vocabulary for (cron, "after the ingest finishes", chains)
     /// while the registered task stays a dumb "run this exe every N minutes".
@@ -769,42 +768,17 @@ public sealed class RunnerCliDispatcher
         }
     }
 
-    // ---- install / uninstall ------------------------------------------------------------------
+    // ---- uninstall ----------------------------------------------------------------------------
 
-    private async Task<int> InstallAsync(string[] args, CancellationToken ct)
-    {
-        if (registrar == null)
-        {
-            output.WriteLine("error: task registration is not available in this build");
-            return RunnerExitCode.Fault;
-        }
-        var minutes = int.TryParse(Option(args, "--interval-minutes"), out var m) && m > 0 ? m : 5;
-        var result = await registrar.InstallAsync(minutes, ct);
-        output.WriteLine(result.Report);
-
-        // A refusal is never dressed up as success. Reporting "installed" over a scheduler that
-        // said no produces the one failure this whole feature exists to avoid: a schedule the user
-        // believes in that fires nothing.
-        if (!result.Succeeded)
-        {
-            output.WriteLine("error: nothing is scheduled — the heartbeat was NOT registered.");
-            return RunnerExitCode.Fault;
-        }
-
-        output.WriteLine(
-            "Registered to run only while you are logged on. WebView2 cannot render in session 0, " +
-            "so an unattended task would start and then fail to drive a browser.");
-        return RunnerExitCode.Success;
-    }
-
+    /// <summary>Removes the task earlier versions registered; see <see cref="OldTickTask"/>.</summary>
     private async Task<int> UninstallAsync(CancellationToken ct)
     {
-        if (registrar == null)
+        if (oldTickTask == null)
         {
-            output.WriteLine("error: task registration is not available in this build");
+            output.WriteLine("error: task removal is not available in this build");
             return RunnerExitCode.Fault;
         }
-        var result = await registrar.UninstallAsync(ct);
+        var result = await oldTickTask.RemoveAsync(ct);
         output.WriteLine(result.Report);
         return result.Succeeded ? RunnerExitCode.Success : RunnerExitCode.Fault;
     }
@@ -1023,7 +997,7 @@ public sealed class RunnerCliDispatcher
 
           run --task <id|name>          run one task
           run --collection <id|name>    run every task in a collection, in order
-          tick                          resume parked runs and run whatever is due (what Task Scheduler invokes)
+          tick                          resume parked runs and run whatever is due (what MindAttic.Scheduler invokes)
           status                        parked runs, then the ten most recent
 
           schedule list                 what is scheduled, and when each is next due
@@ -1032,8 +1006,9 @@ public sealed class RunnerCliDispatcher
           schedule add --collection <id|name> --after <entry-id>
           schedule enable|disable|remove <entry-id>
 
-          install [--interval-minutes 5]   register the tick with Windows Task Scheduler
-          uninstall                        remove it
+          uninstall                     remove the MindAttic.Automata.Tick task an earlier version
+                                        registered. Automata registers none: MindAttic.Scheduler's
+                                        Automata.Tick job runs the tick
 
           run --task <id|name> [--input <name>=<value>]...
                                         supply the task's declared inputs; anything not named

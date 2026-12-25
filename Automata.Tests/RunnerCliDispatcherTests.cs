@@ -35,7 +35,7 @@ public class RunnerCliDispatcherTests
         output = new StringWriter();
         schedule = db.Schedule();
         clock = new FakeClock(new DateTimeOffset(2026, 5, 4, 8, 0, 0, TimeSpan.Zero));
-        registrar = new FakeRegistrar();
+        oldTask = new FakeRemover();
         parked = db.Parked();
     }
 
@@ -49,7 +49,7 @@ public class RunnerCliDispatcherTests
     private ScheduleStore schedule = null!;
     private ParkedRunStore parked = null!;
     private FakeClock clock = null!;
-    private FakeRegistrar registrar = null!;
+    private FakeRemover oldTask = null!;
 
     private RunnerCliDispatcher Dispatcher() => new(
         collections,
@@ -60,33 +60,24 @@ public class RunnerCliDispatcherTests
         output,
         schedule,
         clock,
-        registrar,
+        oldTask,
         parked);
 
-    /// <summary>Records what would have been registered, so the CLI is testable without touching
+    /// <summary>Records a removal instead of making one, so the CLI is testable without touching
     /// the machine's real Task Scheduler.</summary>
-    private sealed class FakeRegistrar : IScheduledTaskRegistrar
+    private sealed class FakeRemover : IOldTickTaskRemover
     {
-        public int? InstalledEvery { get; private set; }
-        public bool Uninstalled { get; private set; }
+        public int Removals { get; private set; }
 
         /// <summary>Set to make the operating system refuse, the way a missing privilege does.</summary>
         public string? Refusal { get; set; }
 
-        public Task<RegistrationResult> InstallAsync(int intervalMinutes, CancellationToken ct)
+        public Task<RemovalResult> RemoveAsync(CancellationToken ct)
         {
-            InstalledEvery = intervalMinutes;
+            Removals++;
             return Task.FromResult(Refusal is null
-                ? RegistrationResult.Ok($"registered every {intervalMinutes} minute(s)")
-                : RegistrationResult.Failed(Refusal));
-        }
-
-        public Task<RegistrationResult> UninstallAsync(CancellationToken ct)
-        {
-            Uninstalled = true;
-            return Task.FromResult(Refusal is null
-                ? RegistrationResult.Ok("removed")
-                : RegistrationResult.Failed(Refusal));
+                ? RemovalResult.Ok("removed")
+                : RemovalResult.Failed(Refusal));
         }
     }
 
@@ -647,66 +638,41 @@ public class RunnerCliDispatcherTests
         Assert.That(runs.ListRuns(), Is.Empty);
     }
 
-    // ---- install ---------------------------------------------------------------------------------
+    // ---- the old scheduled task ------------------------------------------------------------------
 
     [Test]
-    public async Task InstallRegistersTheHeartbeatAndExplainsTheLoggedOnRequirement()
-    {
-        var code = await Dispatcher().DispatchAsync(["install", "--interval-minutes", "10"]);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(code, Is.EqualTo(RunnerExitCode.Success));
-            Assert.That(registrar.InstalledEvery, Is.EqualTo(10));
-            Assert.That(Written, Does.Contain("session 0"),
-                "the session-0 limit is why this is a logged-on task, and the user should be told");
-        });
-    }
-
-    [Test]
-    public async Task InstallDefaultsToFiveMinutes()
-    {
-        await Dispatcher().DispatchAsync(["install"]);
-
-        Assert.That(registrar.InstalledEvery, Is.EqualTo(5));
-    }
-
-    [Test]
-    public async Task UninstallRemovesIt()
+    public async Task UninstallRemovesTheOldTask()
     {
         Assert.That(await Dispatcher().DispatchAsync(["uninstall"]), Is.EqualTo(RunnerExitCode.Success));
-        Assert.That(registrar.Uninstalled, Is.True);
-    }
-
-    /// <summary>
-    /// A refused registration must fail loudly. Exiting 0 over a scheduler that said no leaves the
-    /// user believing in a heartbeat that will never fire — the exact outcome the whole scheduling
-    /// feature exists to prevent.
-    /// </summary>
-    [Test]
-    public async Task InstallFailsWhenTheSchedulerRefuses()
-    {
-        registrar.Refusal = "schtasks failed (1): ERROR: Access is denied.";
-
-        var code = await Dispatcher().DispatchAsync(["install"]);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(code, Is.EqualTo(RunnerExitCode.Fault));
-            Assert.That(Written, Does.Contain("Access is denied"),
-                "the scheduler's own words are the only useful diagnosis");
-            Assert.That(Written, Does.Contain("NOT registered"));
-            Assert.That(Written, Does.Not.Contain("session 0"),
-                "the logged-on explanation describes a task that exists; there isn't one");
-        });
+        Assert.That(oldTask.Removals, Is.EqualTo(1));
     }
 
     [Test]
     public async Task UninstallFailsWhenTheSchedulerRefuses()
     {
-        registrar.Refusal = "schtasks failed (1): ERROR: Access is denied.";
+        oldTask.Refusal = "schtasks failed (1): ERROR: Access is denied.";
 
-        Assert.That(await Dispatcher().DispatchAsync(["uninstall"]), Is.EqualTo(RunnerExitCode.Fault));
+        var code = await Dispatcher().DispatchAsync(["uninstall"]);
+
+        Assert.That(code, Is.EqualTo(RunnerExitCode.Fault));
+        Assert.That(Written, Does.Contain("Access is denied"),
+            "the scheduler's own words are the only useful diagnosis");
+    }
+
+    [Test]
+    public async Task InstallIsNoLongerACommand()
+    {
+        Assert.That(await Dispatcher().DispatchAsync(["install"]), Is.EqualTo(RunnerExitCode.BadArguments));
+        Assert.That(oldTask.Removals, Is.Zero);
+    }
+
+    [Test]
+    public async Task TickAndStatusLeaveTheTaskSchedulerAlone()
+    {
+        await Dispatcher().DispatchAsync(["tick"]);
+        await Dispatcher().DispatchAsync(["status"]);
+
+        Assert.That(oldTask.Removals, Is.Zero);
     }
 
     // ---- parked runs ---------------------------------------------------------------------------

@@ -293,10 +293,10 @@ export function renderSchedule() {
 
     var note =
         '<p class="scope-note">Schedules are kept apart from the collections themselves, and are ' +
-        'run by <code>automata-runner tick</code>. Register it once with ' +
-        '<code>automata-runner install</code> and Windows will call it every few minutes; until ' +
-        'then, nothing here fires on its own. A browser needs a desktop to draw on, so the ' +
-        'registered task runs only while you are logged on.</p>';
+        'run by <code>automata-runner tick</code>. Automata registers no scheduled task itself: ' +
+        'MindAttic.Scheduler’s <code>Automata.Tick</code> job calls the tick. Without ' +
+        'MindAttic.Scheduler, nothing here fires on its own unless something else calls it. ' +
+        'A browser needs a desktop to draw on, so runs need you logged on.</p>';
 
     if (!entries.length) {
         view.innerHTML = head +
@@ -418,7 +418,7 @@ export function openScheduleEditor(entry, error) {
     var form = openFormModal(
         entry || draft.id ? 'Edit schedule' : 'New schedule',
         'Pick what to run and what starts it. Nothing runs until ' +
-        'automata-runner tick is registered with Windows.',
+        'MindAttic.Scheduler (or something else) calls automata-runner tick.',
         { okText: 'Save', cancel: true, onCommit: submit });
     draw();
 

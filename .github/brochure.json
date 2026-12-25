@@ -31,7 +31,7 @@
     { "title": "Record", "text": "Press Record, do the task in the live browser pane, press Stop. It saves as a new task in the selected collection." },
     { "title": "Refine", "text": "Click any step to adjust its action, value, target, timeout or pause-for-user flag, or add loops and conditions." },
     { "title": "Replay", "text": "Click Run and watch each step light up as running, passed, failed, healed or paused, with a log file per run." },
-    { "title": "Schedule", "text": "Put the collection on the Schedule tab and let `automata-runner` run it from Windows Task Scheduler." }
+    { "title": "Schedule", "text": "Put the collection on the Schedule tab and let MindAttic.Scheduler call `automata-runner tick` to run it." }
   ],
   "quickstart": {
     "title": "Run it from source",
@@ -52,7 +52,7 @@
   "status": {
     "stage": "Active development",
     "headline": "Version 3 built; closing the last gaps for 3.0",
-    "text": "Recording, the tree editor, self-healing replay, flow control, datasets, harvesting, Gherkin authoring, Chrome Recorder import and export, scheduling with park and resume, and the SQLite store are all built. The 3.0 release closes the remaining gaps: a fully green demo harness, deleting datasets from the UI, handing the scheduled tick to MindAttic.Scheduler, and an end-to-end owner sign-off.",
+    "text": "Recording, the tree editor, self-healing replay, flow control, datasets, harvesting, Gherkin authoring, Chrome Recorder import and export, scheduling with park and resume, and the SQLite store are all built. The 3.0 release closes the remaining gaps: a fully green demo harness, deleting datasets from the UI, and an end-to-end owner sign-off.",
     "milestone": "Automata 3.0: owner-verified record, replay and schedule."
   },
   "callToAction": "Stop clicking through the same pages",

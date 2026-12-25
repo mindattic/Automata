@@ -69,7 +69,7 @@ public static class Program
             Console.Out,
             provider.GetRequiredService<ScheduleStore>(),
             provider.GetRequiredService<IClock>(),
-            new SchTasksRegistrar(Environment.ProcessPath ?? "automata-runner.exe"),
+            new OldTickTaskRemover(),
             provider.GetRequiredService<ParkedRunStore>(),
             provider.GetRequiredService<DemoSeeder>());
 
