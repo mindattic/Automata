@@ -1,17 +1,23 @@
 namespace Automata.Core.Automation.Scheduling;
 
 /// <summary>
-/// The scheduled task earlier versions of <c>automata-runner install</c> registered. Automata
+/// The scheduled tasks earlier versions of <c>automata-runner install</c> registered. Automata
 /// registers nothing any more: MindAttic.Scheduler's <c>Automata.Tick</c> job runs
-/// <c>automata-runner tick</c>. A machine that still has the old task ticks twice, so
-/// <c>automata-runner uninstall</c> removes it, by this exact name and no other.
+/// <c>automata-runner tick</c>. A machine that still has an old task ticks an extra time, so
+/// <c>automata-runner uninstall</c> removes them, by these exact names and no other.
 /// </summary>
 public static class OldTickTask
 {
     public const string Name = @"MindAttic\Automata\MindAttic.Automata.Tick";
 
-    /// <summary>The <c>schtasks.exe</c> arguments that delete it.</summary>
+    /// <summary>A separate at-logon task that still earlier versions registered beside the tick.</summary>
+    public const string LogonName = "MindAttic.Automata.Logon";
+
+    /// <summary>The <c>schtasks.exe</c> arguments that delete <see cref="Name"/>.</summary>
     public static IReadOnlyList<string> DeleteArguments { get; } = ["/Delete", "/F", "/TN", Name];
+
+    /// <summary>The <c>schtasks.exe</c> arguments that delete <see cref="LogonName"/>.</summary>
+    public static IReadOnlyList<string> DeleteLogonArguments { get; } = ["/Delete", "/F", "/TN", LogonName];
 }
 
 /// <summary>What a removal attempt did, in the operating system's own words, and whether it took.</summary>

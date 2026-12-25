@@ -249,9 +249,9 @@ automata-runner — runs Automata tasks without the desktop app.
   schedule add --collection <id|name> --after <entry-id>
   schedule enable|disable|remove <entry-id>
 
-  uninstall                     remove the MindAttic.Automata.Tick task an earlier version
-                                registered. Automata registers none: MindAttic.Scheduler's
-                                Automata.Tick job runs the tick
+  uninstall                     remove the MindAttic.Automata.Tick and .Logon tasks earlier
+                                versions registered. Automata registers none:
+                                MindAttic.Scheduler's Automata.Tick job runs the tick
 
   run --task <id|name> [--input <name>=<value>]...
                                 supply the task's declared inputs; anything not named
@@ -270,7 +270,7 @@ Exit codes: 0 success, 1 a run failed, 2 fault, 3 bad arguments.
 ```
 
 - Automata registers no scheduled task. MindAttic.Scheduler's `Automata.Tick` job runs `automata-runner tick` every five minutes and at logon; without the Scheduler, schedules fire only when something else runs the tick.
-- A machine that still has the old `\MindAttic\Automata\MindAttic.Automata.Tick` task ticks twice. `automata-runner uninstall` removes that exact task and no other (exit code 2 if it cannot, including when there is none). An even older `MindAttic.Automata.Logon` task is not touched; MindAttic.Scheduler's installer replaces both.
+- A machine that still has the old `\MindAttic\Automata\MindAttic.Automata.Tick` task ticks twice, and the even older `\MindAttic.Automata.Logon` task adds a tick at each logon. `automata-runner uninstall` removes those two exact tasks and no other (exit code 2 if it cannot remove the tick task, including when there is none). MindAttic.Scheduler's installer also replaces both.
 - The browser needs an interactive session: WebView2 cannot render in session 0, so a scheduled task must be registered to run only when the user is logged on.
 - A wait longer than its step's park-after threshold (15 minutes by default) checkpoints the run and closes its browser rather than holding one idle; the next tick after the wait ends picks it up. Parking resets the page to the task's start URL, so a task that must keep what it did before the wait should set that threshold to 0 and hold the browser instead.
 - Acceptance profiles run against real sites, so they are never seeded on launch and never refreshed; adapt them and they stay adapted.

@@ -1006,9 +1006,9 @@ public sealed class RunnerCliDispatcher
           schedule add --collection <id|name> --after <entry-id>
           schedule enable|disable|remove <entry-id>
 
-          uninstall                     remove the MindAttic.Automata.Tick task an earlier version
-                                        registered. Automata registers none: MindAttic.Scheduler's
-                                        Automata.Tick job runs the tick
+          uninstall                     remove the MindAttic.Automata.Tick and .Logon tasks earlier
+                                        versions registered. Automata registers none:
+                                        MindAttic.Scheduler's Automata.Tick job runs the tick
 
           run --task <id|name> [--input <name>=<value>]...
                                         supply the task's declared inputs; anything not named

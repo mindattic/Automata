@@ -8,6 +8,18 @@ public sealed class OldTickTaskRemover : IOldTickTaskRemover
 {
     public async Task<RemovalResult> RemoveAsync(CancellationToken ct)
     {
+        var tick = await RunAsync(OldTickTask.DeleteArguments, ct);
+
+        // Most machines never had the logon task, so only the tick task's failure is reported.
+        var logon = await RunAsync(OldTickTask.DeleteLogonArguments, ct);
+
+        return tick.Succeeded && logon.Succeeded
+            ? RemovalResult.Ok($"{tick.Report}{Environment.NewLine}{logon.Report}")
+            : tick;
+    }
+
+    private static async Task<RemovalResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
+    {
         var info = new ProcessStartInfo("schtasks.exe")
         {
             RedirectStandardOutput = true,
@@ -15,7 +27,7 @@ public sealed class OldTickTaskRemover : IOldTickTaskRemover
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var argument in OldTickTask.DeleteArguments) info.ArgumentList.Add(argument);
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
 
         using var process = Process.Start(info)
             ?? throw new InvalidOperationException("could not start schtasks.exe");

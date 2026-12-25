@@ -52,7 +52,17 @@ public class NoTaskRegistrationTests
     }
 
     [Test]
-    public void RemovalNamesExactlyTheOldTask() =>
-        Assert.That(OldTickTask.DeleteArguments,
-            Is.EqualTo(new[] { "/Delete", "/F", "/TN", @"MindAttic\Automata\MindAttic.Automata.Tick" }));
+    public void RemovalNamesExactlyTheTwoOldTasks()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(OldTickTask.DeleteArguments,
+                Is.EqualTo(new[] { "/Delete", "/F", "/TN", @"MindAttic\Automata\MindAttic.Automata.Tick" }));
+            Assert.That(OldTickTask.DeleteLogonArguments,
+                Is.EqualTo(new[] { "/Delete", "/F", "/TN", "MindAttic.Automata.Logon" }));
+        });
+
+        foreach (var argument in OldTickTask.DeleteArguments.Concat(OldTickTask.DeleteLogonArguments))
+            Assert.That(argument, Does.Not.Contain(@"MindAttic\Scheduler"));
+    }
 }
